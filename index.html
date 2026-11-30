@@ -82,6 +82,21 @@
 
   .pick{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
   .pick:last-child{border-bottom:none;padding-bottom:2px}
+  .fdblock{padding:10px 0 0;border-top:1px solid var(--line);margin-top:2px}
+  .fdhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .fdhead span{font-size:13px;color:var(--sub);width:38px;flex:0 0 38px}
+  .fdhead em{font-style:normal;font-size:11.5px;color:#a8a69c}
+  .fdrow{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+  .fdrow select{flex:1;min-width:0}
+  .fdrow input{width:48px;flex:0 0 48px;border:1px solid var(--line);border-radius:8px;
+    padding:6px 6px;font-size:13.5px;text-align:right;font-family:inherit;
+    background:#fff;color:var(--ink);font-variant-numeric:tabular-nums}
+  .fdrow .u{font-size:11.5px;color:var(--sub)}
+  .fdrow .x{border:0;background:transparent;color:#b9b7ae;font-size:17px;line-height:1;
+    padding:2px 4px;cursor:pointer}
+  .addbtn{border:1px dashed var(--line);background:transparent;color:var(--sub);
+    font-family:inherit;font-size:12.5px;padding:7px 10px;border-radius:9px;width:100%;cursor:pointer}
+  .addbtn:active{background:#f3f1ec}
   .pick .lb{white-space:nowrap;width:38px;flex:0 0 38px;font-size:13px;color:var(--sub)}
   .pick select{
     flex:1;min-width:0;appearance:none;border:1px solid var(--line);background:#fff;
@@ -260,33 +275,10 @@
         <select id="selWet2"></select>
         <div class="kc" id="kcWet2">—</div>
       </div>
-      <div class="pick">
-        <div class="lb">冻干</div>
-        <select id="selFd"></select>
-        <div class="kc" id="kcFd">—</div>
-      </div>
-      <div class="pick">
-        <div class="lb"></div>
-        <div style="flex:1;font-size:12.5px;color:var(--sub)" id="fdHint">冻干每天 · 计入热量</div>
-        <div style="display:flex;align-items:center;gap:4px">
-          <input type="number" id="fdInput" step="1" min="0" max="20" value="0"
-                 style="width:58px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:14px;text-align:right;font-family:inherit;background:#fff;color:var(--ink)">
-          <span style="font-size:12px;color:var(--sub)">颗</span>
-        </div>
-      </div>
-      <div class="pick">
-        <div class="lb">洁齿</div>
-        <select id="selCk"></select>
-        <div class="kc" id="kcCk">—</div>
-      </div>
-      <div class="pick" style="border-bottom:none">
-        <div class="lb"></div>
-        <div style="flex:1;font-size:12.5px;color:var(--sub)" id="ckHint">洁齿每天 · 计入热量</div>
-        <div style="display:flex;align-items:center;gap:4px">
-          <input type="number" id="ckInput" step="1" min="0" max="10" value="0"
-                 style="width:58px;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:14px;text-align:right;font-family:inherit;background:#fff;color:var(--ink)">
-          <span style="font-size:12px;color:var(--sub)">颗</span>
-        </div>
+      <div class="fdblock">
+        <div class="fdhead"><span>冻干</span><em>按颗计划 · 记录按克</em></div>
+        <div id="fdRows"></div>
+        <button type="button" class="addbtn" id="fdAdd">＋ 加一款冻干</button>
       </div>
       <p class="note" id="foodNote"></p>
     </div>
@@ -309,15 +301,10 @@
     </div>
 
     <div class="card">
-      <h2>本周加餐</h2>
-      <div class="treat">
-        <div class="txt">汤罐 / 零食包<br><span style="color:var(--sub);font-size:11.5px">一次开一个，分两天各半，当天干粮减 5 g</span></div>
-        <div class="stepper">
-          <button type="button" id="treatMinus">−</button>
-          <span id="treatCount">0/1</span>
-          <button type="button" id="treatPlus">+</button>
-        </div>
-      </div>
+      <h2><span>今天额外加餐</span><em>汤罐 · 鸡胸 · 兔血</em></h2>
+      <div id="exRows"></div>
+      <button type="button" class="addbtn" id="exAdd">＋ 加一项</button>
+      <p class="note">填进来的会算进当天热量，也会扣对应库存。</p>
     </div>
 
     <div class="card">
@@ -432,7 +419,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30b</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30c</span></p>
     </div>
   </section>
 
@@ -472,6 +459,7 @@
     weightLog:[{d:'2026-11-06',kg:1.8}],
     lunch:true, wetPct:null, wetStart:'2026-11-24', adultKg:3.5, vaxDate:'2026-11-15',
     times:{m1:'08:30',m2:'12:30',m3:'19:00',m4:'23:00',m5:'15:00',m6:'21:00'}, wet2Id:'',
+    fdList:[{id:'f1',n:0,t:'15:00'},{id:'f3',n:2,t:'21:00'}], exList:[],
     foods:FOODS, dryId:'d1', wetId:'w1', fdId:'f1', fdN:0, ckId:'f3', ckN:2
   };
 
@@ -504,6 +492,13 @@
   if(S.vaxDate===undefined) S.vaxDate='2026-11-15';
   if(!S.times) S.times={m1:'08:30',m2:'12:30',m3:'19:00',m4:'23:00',m5:'15:00',m6:'21:00'};
   if(S.wet2Id===undefined) S.wet2Id='';
+  if(!S.fdList){
+    S.fdList=[];
+    if(S.fdId) S.fdList.push({id:S.fdId,n:Number(S.fdN)||0,t:(S.times&&S.times.m5)||'15:00'});
+    if(S.ckId) S.fdList.push({id:S.ckId,n:Number(S.ckN)||0,t:(S.times&&S.times.m6)||'21:00'});
+    if(!S.fdList.length) S.fdList=[{id:'f1',n:0,t:'15:00'},{id:'f3',n:2,t:'21:00'}];
+  }
+  if(!S.exList) S.exList=[];
   var ckOk=false;
   if(S.foods){
     for(var ic=0;ic<S.foods.length;ic++){
@@ -569,8 +564,18 @@
       var amt=0;
       if(v.did===f.id) amt+=Number(v.dry)||0;
       if(v.wid===f.id) amt+=Number(v.wet)||0;
-      if(v.fid===f.id) amt+=Number(v.fd)||0;
-      if(v.cid===f.id) amt+=Number(v.ck)||0;
+      // 冻干与额外加餐按条目里的食物 id 扣
+      var actKeys=Object.keys(v.act||{});
+      actKeys.forEach(function(k){
+        var it=v.act[k];
+        if(it && it.id && it.id===f.id && Number(it.g)>0) amt+=Number(it.g);
+      });
+      // 老记录没有条目 id，退回原来的字段
+      var hasRow=actKeys.some(function(k){ return /^[fx]\d+$/.test(k); });
+      if(!hasRow){
+        if(v.fid===f.id) amt+=Number(v.fd)||0;
+        if(v.cid===f.id) amt+=Number(v.ck)||0;
+      }
       if(amt>0){ used+=amt; days++; }
     });
     var left=Math.max(0, total-used);
@@ -642,18 +647,23 @@
     var cap=refW*1.15;
     var wUse=Math.min(w,cap);            // 超重时按理想体重算，避免越胖喂越多
     var capped=(w-wUse)>0.005;
-    var df=DF(), wf=WF(), ff=FDF(), cf=CKF();
+    var df=DF(), wf=WF();
     var kcal=70*Math.pow(wUse,0.75)*factor(weeks);
-    var pieceG=Number(ff.pieceG)>0?Number(ff.pieceG):1.5;
-    var fdN=Math.max(0,Math.round(Number(S.fdN)||0));
-    var fdG=Math.round(fdN*pieceG*10)/10;
-    var fdKcal=fdG*((Number(ff.k)||380)/100);
-    var ckPiece=Number(cf.pieceG)>0?Number(cf.pieceG):2;
-    var ckN=Math.max(0,Math.round(Number(S.ckN)||0));
-    var ckG=Math.round(ckN*ckPiece*10)/10;
-    var ckKcal=ckG*((Number(cf.k)||390)/100);
-    if(fdKcal+ckKcal>kcal){ ckKcal=Math.max(0,kcal-fdKcal); if(fdKcal>kcal) fdKcal=kcal; }
-    var rest=Math.max(0,kcal-fdKcal-ckKcal);
+    // 冻干：可多款，按颗计划、按克记录
+    var fdRows=[];
+    (S.fdList||[]).forEach(function(x){
+      var f=foodById(x.id);
+      if(!f || f.t!=='fd') return;
+      var n=Math.max(0,Math.round(Number(x.n)||0));
+      if(n<=0) return;
+      var pg=Number(f.pieceG)>0?Number(f.pieceG):1.5;
+      fdRows.push({key:'f'+fdRows.length, item:x, food:f, n:n, pg:pg,
+        g:Math.round(n*pg*10)/10, kc:Math.round(n*pg*((Number(f.k)||380)/100)*10)/10});
+    });
+    var fdKcal=0; fdRows.forEach(function(r){ fdKcal+=r.kc; });
+    if(fdKcal>kcal) fdKcal=kcal;
+    var rest=Math.max(0,kcal-fdKcal);
+    var f0=fdRows[0], f1=fdRows[1];
     var pct=(S.wetPct==null)?autoWet(weeks):Number(S.wetPct);
     var wf2=null;
     if(S.wet2Id){ var t2=foodById(S.wet2Id); if(t2 && t2.t==='wet' && t2.id!==wf.id) wf2=t2; }
@@ -674,10 +684,12 @@
     var usedWet=wetG1*((Number(wf.k)||100)/100)+(wf2?wetG2*((Number(wf2.k)||100)/100):0);
     var dryG=Math.round((rest-usedWet)/((Number(df.k)||400)/100));
     return {weeks:weeks,months:m,w:w,wUse:wUse,refW:refW,capped:capped,est:ew.est,kcal:Math.round(kcal),pct:pct,
-            wetG:wetG,wetG1:wetG1,wetG2:wetG2,wf2:wf2,dryG:dryG,fdG:fdG,fdN:fdN,pieceG:pieceG,
-            ckG:ckG,ckN:ckN,ckPiece:ckPiece,wetOn:wetOn(),day:wetDays(),
-            df:df,wf:wf,ff:ff,cf:cf,
-            actual:Math.round(dryG*((Number(df.k)||400)/100)+usedWet+fdKcal+ckKcal)};
+            wetG:wetG,wetG1:wetG1,wetG2:wetG2,wf2:wf2,dryG:dryG,
+            fdRows:fdRows, fdKcal:Math.round(fdKcal),
+            fdG:f0?f0.g:0, fdN:f0?f0.n:0, pieceG:f0?f0.pg:1.5, ff:f0?f0.food:{k:380,n:'冻干',pieceG:1.5},
+            ckG:f1?f1.g:0, ckN:f1?f1.n:0, ckPiece:f1?f1.pg:2, cf:f1?f1.food:{k:390,n:'洁齿冻干',pieceG:2},
+            wetOn:wetOn(),day:wetDays(),df:df,wf:wf,
+            actual:Math.round(dryG*((Number(df.k)||400)/100)+usedWet+fdKcal)};
   }
 
   function ratios(wet,lunch,n){
@@ -707,16 +719,11 @@
       {id:'m3',time:T('m3'),name:'晚餐',dry:arr[2],wet:w1,wet2:w2,fd:0,wf2:c.wf2,desc:wetDesc},
       {id:'m4',time:T('m4'),name:'睡前',dry:arr[3],wet:0,fd:0,desc:'干粮留 5 g 在碗里过夜'}
     ];
-    if(c.fdG>0){
-      list.push({id:'m5',time:T('m5'),name:'冻干加餐',dry:0,wet:0,fd:c.fdG,fdN:c.fdN,
-        food:c.ff,pieceG:c.pieceG,
-        desc:c.ff.n+' '+c.fdG+' g（约 '+c.fdN+' 颗），38℃ 泡 5 分钟'});
-    }
-    if(c.ckG>0){
-      list.push({id:'m6',time:T('m6'),name:'洁齿冻干',dry:0,wet:0,fd:c.ckG,fdN:c.ckN,
-        food:c.cf,pieceG:c.ckPiece,
-        desc:c.cf.n+' '+c.ckG+' g（约 '+c.ckN+' 颗），刷牙后给'});
-    }
+    (c.fdRows||[]).forEach(function(r){
+      list.push({id:r.key, time:(r.item.t||'15:00'), name:'冻干', dry:0,wet:0,
+        fd:r.g, fdN:r.n, food:r.food, pieceG:r.pg,
+        desc:r.food.n+' '+r.g+' g（约 '+r.n+' 颗）'});
+    });
     list.sort(function(a,b){ return a.time<b.time?-1:1; });
     return list;
   }
@@ -726,6 +733,10 @@
     if(!H[k]) H[k]={dry:0,wet:0,kcal:0,meals:0,ids:{}};
     if(!H[k].ids) H[k].ids={};
     if(!H[k].act) H[k].act={};
+    var a=H[k].act;
+    // 旧版冻干记录（m5/m6）迁到新的条目键
+    if(a.m5 && !a.f0){ a.f0=a.m5; delete a.m5; }
+    if(a.m6 && !a.f1){ a.f1=a.m6; delete a.m6; }
     return H[k];
   }
   // 实际吃了多少：读记录，空字符串表示还没填
@@ -751,14 +762,28 @@
       if(m.wet2>0){ v=actNum(e,m.id,'wet2'); if(v!=null){ r.wet+=v; r.kcal+=v*((Number((m.wf2||c.wf).k)||100)/100); any=true; } }
       if(m.dry>0){ v=actNum(e,m.id,'dry'); if(v!=null){ r.dry+=v; r.kcal+=v*((Number(c.df.k)||400)/100); any=true; } }
       if(m.fd>0){
-        v=actNum(e,m.id,'fdG');
-        if(v==null){ // 兼容旧记录：存的是颗数
+        v=actNum(e,m.id,'g');
+        if(v==null) v=actNum(e,m.id,'fdG');
+        if(v==null){ // 更老的记录存的是颗数
           var ov=actNum(e,m.id,'fd');
           if(ov!=null) v=ov*(Number(m.pieceG)||1.5);
         }
         if(v!=null){ r.fdG+=v; r.kcal+=v*((Number(m.food?m.food.k:390))/100); any=true; }
       }
       if(any) r.filled++;
+    });
+    // 额外加餐：按条目里的食物 id 与克数算
+    Object.keys(e.act||{}).forEach(function(k){
+      if(!/^x\d+$/.test(k)) return;
+      var it=e.act[k];
+      if(!it || !it.id) return;
+      var f=foodById(it.id);
+      if(!f) return;
+      var g=Number(it.g)||0;
+      if(g<=0) return;
+      r.kcal += g*((Number(f.k)||100)/100);
+      r.exG=(r.exG||0)+g;
+      r.hasEx=true;
     });
     r.kcal=Math.round(r.kcal);
     r.dry=Math.round(r.dry*10)/10; r.wet=Math.round(r.wet*10)/10;
@@ -772,22 +797,18 @@
   }
 
   function fillSelects(){
-    var sd=document.getElementById('selDry'), sw=document.getElementById('selWet'),
-        sf=document.getElementById('selFd'), sc=document.getElementById('selCk');
-    var dOpt='', wOpt='', fOpt='';
+    var sd=document.getElementById('selDry'), sw=document.getElementById('selWet');
+    var dOpt='', wOpt='';
     S.foods.forEach(function(f){
       var st=foodStatus(f);
       var mark = st.cls==='bad' ? '（已过期）' : (st.cls==='warn' ? '（'+st.txt+'）' : '');
       var o='<option value="'+f.id+'">'+f.n+' · '+f.k+(mark?mark:'')+'</option>';
       if(f.t==='dry') dOpt+=o;
       else if(f.t==='wet') wOpt+=o;
-      else fOpt+=o;
     });
-    sd.innerHTML=dOpt; sw.innerHTML=wOpt; sf.innerHTML=fOpt; sc.innerHTML=fOpt;
-    sd.value=S.dryId; sw.value=S.wetId; sf.value=S.fdId; sc.value=S.ckId;
+    sd.innerHTML=dOpt; sw.innerHTML=wOpt;
+    sd.value=S.dryId; sw.value=S.wetId;
     sw.disabled=!wetOn();
-    sf.disabled=!(Number(S.fdN)>0);
-    sc.disabled=!(Number(S.ckN)>0);
 
     var s2=document.getElementById('selWet2');
     if(s2){
@@ -821,6 +842,77 @@
       if(pick){ S.ckId=pick.id; ch=true; }
     }
     if(ch) saveS();
+  }
+
+  function renderFdRows(){
+    var box=document.getElementById('fdRows');
+    if(!box) return;
+    var html='';
+    (S.fdList||[]).forEach(function(x,i){
+      var o2='';
+      S.foods.forEach(function(f){
+        if(f.t!=='fd') return;
+        var st=foodStatus(f);
+        var mk=st.cls==='bad'?'（已过期）':'';
+        o2+='<option value="'+f.id+'"'+(f.id===x.id?' selected':'')+'>'+f.n+mk+'</option>';
+      });
+      html+='<div class="fdrow" data-i="'+i+'">'+
+        '<select class="fds">'+o2+'</select>'+
+        '<input class="fdn" type="number" min="0" max="20" step="1" value="'+(Number(x.n)||0)+'">'+
+        '<span class="u">颗</span>'+
+        '<button type="button" class="x" aria-label="删除">×</button>'+
+      '</div>';
+    });
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row,i){
+      var sel=row.querySelector('.fds'), inp=row.querySelector('.fdn'), del=row.querySelector('.x');
+      sel.onchange=function(){ S.fdList[i].id=this.value; saveS(); render(); renderFdRows(); };
+      inp.onchange=function(){
+        var v=Number(this.value); if(isNaN(v)||v<0) v=0; if(v>20) v=20;
+        S.fdList[i].n=Math.round(v); saveS(); render();
+      };
+      del.onclick=function(){
+        if(S.fdList.length<=1) return;
+        S.fdList.splice(i,1); saveS(); render(); renderFdRows();
+      };
+    });
+  }
+
+  function renderExRows(){
+    var box=document.getElementById('exRows');
+    if(!box) return;
+    var e=entry();
+    var keys=Object.keys(e.act||{}).filter(function(k){ return /^x\d+$/.test(k); }).sort();
+    if(!keys.length){
+      box.innerHTML='<div class="note" style="margin:0 0 6px">今天还没额外给过</div>';
+      return;
+    }
+    var html='';
+    keys.forEach(function(k){
+      var it=e.act[k]||{};
+      var o2='<option value="">选食物</option>';
+      S.foods.forEach(function(f){
+        o2+='<option value="'+f.id+'"'+(f.id===it.id?' selected':'')+'>'+f.n+' · '+f.k+'</option>';
+      });
+      html+='<div class="fdrow" data-k="'+k+'">'+
+        '<select class="exs">'+o2+'</select>'+
+        '<input class="exg" type="number" min="0" max="300" step="1" value="'+(Number(it.g)||0)+'">'+
+        '<span class="u">g</span>'+
+        '<button type="button" class="x" aria-label="删除">×</button>'+
+      '</div>';
+    });
+    box.innerHTML=html;
+    Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row){
+      var k=row.getAttribute('data-k');
+      var sel=row.querySelector('.exs'), inp=row.querySelector('.exg'), del=row.querySelector('.x');
+      sel.onchange=function(){ if(!e.act[k]) e.act[k]={g:0}; e.act[k].id=this.value; saveH(); render(); };
+      inp.onchange=function(){
+        var v=Number(this.value); if(isNaN(v)||v<0) v=0;
+        if(!e.act[k]) e.act[k]={id:''};
+        e.act[k].g=Math.round(v); saveH(); render();
+      };
+      del.onclick=function(){ delete e.act[k]; saveH(); render(); };
+    });
   }
 
   function render(){
@@ -870,22 +962,15 @@
         bh.innerHTML='<span style="color:var(--sub)">没剩就按计划全添</span>';
       }
     }
-    document.getElementById('kcFd').textContent=c.fdN>0?(c.ff.k+' kcal'):'未启用';
-    document.getElementById('fdInput').value=c.fdN;
-    document.getElementById('fdHint').innerHTML = c.fdN>0
-      ? (c.fdN+' 颗 ≈ '+c.fdG+' g<span style="font-size:11px">　每颗 '+c.pieceG+' g</span>')
-      : ('每天 0 颗<span style="font-size:11px">　记录时按克填</span>');
-    document.getElementById('kcCk').textContent=c.ckN>0?(c.cf.k+' kcal'):'未启用';
-    document.getElementById('ckInput').value=c.ckN;
-    document.getElementById('ckHint').innerHTML = c.ckN>0
-      ? (c.ckN+' 颗 ≈ '+c.ckG+' g<span style="font-size:11px">　记录按克</span>')
-      : ('每天 0 颗<span style="font-size:11px">　记录按克</span>');
+    renderFdRows();
+    renderExRows();
     var note=document.getElementById('foodNote');
     var warns=[];
     if(foodStatus(c.df).cls==='bad') warns.push('干粮「'+c.df.n+'」已过保质期');
     if(c.wetG>0 && foodStatus(c.wf).cls==='bad') warns.push('湿粮「'+c.wf.n+'」已过保质期');
-    if(c.fdG>0 && foodStatus(c.ff).cls==='bad') warns.push('冻干「'+c.ff.n+'」已过保质期');
-    if(c.ckG>0 && foodStatus(c.cf).cls==='bad') warns.push('洁齿冻干「'+c.cf.n+'」已过保质期');
+    (c.fdRows||[]).forEach(function(r){
+      if(foodStatus(r.food).cls==='bad') warns.push('冻干「'+r.food.n+'」已过保质期');
+    });
     if(warns.length){
       note.innerHTML='<span style="color:var(--red);font-weight:500">'+warns.join('；')+'，别喂了，换一袋。</span>';
     }else if(c.wetG>0 && Number(c.wf.k)<70){
@@ -954,10 +1039,11 @@
         ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="1" data-m="'+m.id+'" data-k="dry" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.fd>0){
-        v=actVal(e,m.id,'fdG');
-        if(v===''){ var ov=actVal(e,m.id,'fd'); if(ov!=='') v=Math.round(Number(ov)*(Number(m.pieceG)||1.5)*10)/10; }
-        var nm=(m.id==='m6')?'洁齿':'冻干';
-        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.5" data-m="'+m.id+'" data-k="fdG" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
+        v=actVal(e,m.id,'g');
+        if(v===''){ var ov=actVal(e,m.id,'fdG'); if(ov!=='') v=ov; }
+        if(v===''){ var ov2=actVal(e,m.id,'fd'); if(ov2!=='') v=Math.round(Number(ov2)*(Number(m.pieceG)||1.5)*10)/10; }
+        var nm=(m.food&&m.food.n)?(/洁齿/.test(m.food.n)?'洁齿':'冻干'):'冻干';
+        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.5" data-m="'+m.id+'" data-k="g" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
       }
       html+='<div class="meal'+(i===idx?' now':'')+'">'+
         '<div class="time"><input type="time" class="tm" data-m="'+m.id+'" value="'+m.time+'"></div>'+
@@ -977,7 +1063,7 @@
 
     var diff=c.actual-at.kcal;
     var tcol = at.kcal>c.actual ? 'var(--red)' : 'var(--green)';
-    document.getElementById('totalText').innerHTML = at.filled
+    document.getElementById('totalText').innerHTML = (at.filled||at.hasEx)
       ? ('<span style="color:'+tcol+'">'+at.kcal+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
       : ('<small>上限 '+c.actual+' kcal</small>');
 
@@ -989,8 +1075,9 @@
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
         bits.push('冻干 '+at.fdG+' / '+planFd+' g');
       }
+      if(at.exG>0) bits.push('加餐 '+at.exG+' g');
       var tail='';
-      if(at.filled){
+      if(at.filled||at.hasEx){
         if(diff>0) tail='　·　还可吃 '+diff+' kcal';
         else if(diff<0) tail='　·　<strong style="color:var(--red)">超 '+(-diff)+' kcal</strong>';
         else tail='　·　正好到上限';
@@ -1015,7 +1102,6 @@
       pk.style.display='none';
     }
 
-    document.getElementById('treatCount').textContent=(localStorage.getItem(weekKey())||0)+'/1';
 
     bindMeals();
     renderGrowth(c);
@@ -1313,8 +1399,7 @@
       render();
     };
 
-    var sd=document.getElementById('selDry'), sw=document.getElementById('selWet'),
-        sf=document.getElementById('selFd'), sc=document.getElementById('selCk');
+    var sd=document.getElementById('selDry'), sw=document.getElementById('selWet');
     sd.onchange=function(){ S.dryId=this.value; saveS(); render(); };
     sw.onchange=function(){
       S.wetId=this.value;
@@ -1334,21 +1419,23 @@
       else { e.bowl=Math.max(0,Number(v)||0); }
       saveH(); render();
     };
-    sf.onchange=function(){ S.fdId=this.value; saveS(); render(); };
-    sc.onchange=function(){ S.ckId=this.value; saveS(); render(); };
-
-    document.getElementById('fdInput').onchange=function(){
-      var v=Number(this.value);
-      if(isNaN(v)||v<0) v=0;
-      if(v>20) v=20;
-      S.fdN=Math.round(v); saveS(); render();
+    var fda=document.getElementById('fdAdd');
+    if(fda) fda.onclick=function(){
+      var used={};
+      (S.fdList||[]).forEach(function(x){ used[x.id]=1; });
+      var pick=null;
+      S.foods.forEach(function(f){ if(f.t==='fd' && !used[f.id] && !pick) pick=f; });
+      if(!pick){ alert('食物库里没有其它冻干了，先去「设置 → 食物库」加一款'); return; }
+      S.fdList.push({id:pick.id,n:0,t:'12:00'});
+      saveS(); render(); renderFdRows();
     };
 
-    document.getElementById('ckInput').onchange=function(){
-      var v=Number(this.value);
-      if(isNaN(v)||v<0) v=0;
-      if(v>10) v=10;
-      S.ckN=Math.round(v); saveS(); render();
+    var exa=document.getElementById('exAdd');
+    if(exa) exa.onclick=function(){
+      var e=entry();
+      var n=0; while(e.act['x'+n]) n++;
+      e.act['x'+n]={id:'',g:0};
+      saveH(); render();
     };
 
     document.getElementById('btnAddFood').onclick=function(){
@@ -1377,16 +1464,7 @@
       }
     };
 
-    document.getElementById('treatPlus').onclick=function(){
-      var t=Math.min(1,Number(localStorage.getItem(weekKey())||0)+1);
-      localStorage.setItem(weekKey(),t);
-      document.getElementById('treatCount').textContent=t+'/1';
-    };
-    document.getElementById('treatMinus').onclick=function(){
-      var t=Math.max(0,Number(localStorage.getItem(weekKey())||0)-1);
-      localStorage.setItem(weekKey(),t);
-      document.getElementById('treatCount').textContent=t+'/1';
-    };
+
   }
 
   function loadSched(){
