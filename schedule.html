@@ -86,6 +86,13 @@
     .warn{padding:12px 14px;font-size:12.5px;border-radius:10px;line-height:1.7}
     .note{font-size:12px;line-height:1.72;color:#7b7a72;margin:8px 0 0}
     footer{font-size:11px;line-height:1.75;color:#9a988e;margin-top:26px}
+    /* 删除按钮 */
+    tr[data-key]{position:relative}
+    tr[data-key] td:first-child{padding-right:30px}
+    .delrow{position:absolute;top:7px;right:8px;border:0;background:transparent;
+      color:#cdcbc2;font-size:17px;line-height:1;padding:3px 6px;cursor:pointer;
+      font-family:inherit}
+    .delrow:active{color:#8a3531}
     #backBar{margin-bottom:10px}
   }
 </style>
@@ -335,6 +342,84 @@ try{ if(window.parent!==window){ var bb=document.getElementById('backBar'); if(b
       lastCat=cat;
     });
   });
+
+  // ---------- 库存处置：可删除，记在本机 ----------
+  var DKEY='kitten-sched-del';
+  function getDel(){
+    try{ var a=JSON.parse(localStorage.getItem(DKEY)||'[]'); return Array.isArray(a)?a:[]; }
+    catch(e){ return []; }
+  }
+  function saveDel(a){ try{ localStorage.setItem(DKEY,JSON.stringify(a)); }catch(e){} }
+
+  var tbl=document.querySelector('table');
+  if(!tbl) return;
+  var rows=tbl.querySelectorAll('tbody tr');
+  var del=getDel();
+
+  function keyOf(tr){
+    var c=tr.children;
+    return (c[0]?c[0].textContent.trim():'')+'|'+(c[1]?c[1].textContent.trim():'');
+  }
+
+  // 恢复条
+  var bar=document.createElement('div');
+  bar.className='delbar';
+  bar.style.cssText='display:none;margin:2px 0 10px;font-size:12px;color:#8a8880';
+  bar.innerHTML='已隐藏 <b id="delN">0</b> 项　<a href="javascript:void(0)" id="delRestore" style="color:#2f5d43;text-decoration:underline">全部恢复</a>';
+  tbl.parentNode.insertBefore(bar, tbl);
+
+  function refreshBar(){
+    var n=getDel().length;
+    bar.style.display = n>0 ? '' : 'none';
+    var el=document.getElementById('delN');
+    if(el) el.textContent=n;
+  }
+
+  // 删掉某行后，重新算「连续相同类别只显示一次」
+  function recat(){
+    if(!narrow) return;
+    var last='';
+    Array.prototype.forEach.call(tbl.querySelectorAll('tbody tr'),function(tr){
+      var first=tr.children[0];
+      if(!first) return;
+      if(tr.style.display==='none'){ first.style.display=''; return; }
+      var cat=first.getAttribute('data-cat')||first.textContent.trim();
+      if(cat && cat===last && tr.children.length>=4){
+        first.style.display='none';
+      }else{
+        first.style.display='';
+      }
+      if(cat) last=cat;
+    });
+  }
+
+  Array.prototype.forEach.call(rows,function(tr){
+    var key=keyOf(tr);
+    tr.setAttribute('data-key',key);
+    if(del.indexOf(key)>=0){ tr.style.display='none'; return; }
+    if(!narrow) return;
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.className='delrow';
+    btn.textContent='×';
+    btn.setAttribute('aria-label','删掉这一项');
+    btn.onclick=function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      if(!confirm('从表里删掉这一项？\n\n只影响这台设备，点下面的「全部恢复」可以找回来。')) return;
+      var d=getDel(); if(d.indexOf(key)<0) d.push(key); saveDel(d);
+      tr.style.display='none';
+      refreshBar();
+      recat();
+    };
+    tr.appendChild(btn);
+  });
+
+  var rb=document.getElementById('delRestore');
+  if(rb) rb.onclick=function(){
+    saveDel([]);
+    location.reload();
+  };
+  refreshBar();
 })();
 </script>
 </body>
