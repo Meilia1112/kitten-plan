@@ -422,7 +422,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30d</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30e</span></p>
     </div>
   </section>
 
@@ -1464,11 +1464,40 @@
     };
 
     document.getElementById('btnExport').onclick=function(){
-      var lines=['日期,干粮g,罐头g,主食冻干g,洁齿冻干g,实际kcal,已记餐数,总餐数'];
+      // 截至某天最近一次实测体重（不外推，只报实测到的）
+      function weightAt(day){
+        var log=(S.weightLog||[]).slice().sort(function(a,b){ return a.d<b.d?-1:1; });
+        var hit=null;
+        for(var i=0;i<log.length;i++){ if(log[i].d<=day) hit=log[i]; else break; }
+        return hit?hit.kg:'';
+      }
+      function exG(v){
+        var g=0;
+        Object.keys(v.act||{}).forEach(function(kk){
+          if(/^x\d+$/.test(kk)) g+=Number(v.act[kk].g)||0;
+        });
+        return Math.round(g*10)/10;
+      }
+      var lines=['日期,体重kg,干粮g,罐头g,主食冻干g,洁齿冻干g,加餐g,早上剩g,记录kcal,已记餐数,总餐数'];
       Object.keys(H).sort().forEach(function(k){
         var v=H[k]||{};
-        lines.push([k,v.dry||0,v.wet||0,v.fd||0,v.ck||0,v.kcal||0,Object.keys(v.act||v.ids||{}).length,v.meals||''].join(','));
+        var n=Object.keys(v.act||v.ids||{}).length;
+        // 一天都没记的话，kcal 留空，别把计划值当成实际
+        lines.push([k, weightAt(k), v.dry||0, v.wet||0, v.fd||0, v.ck||0, exG(v),
+          (v.bowl===undefined||v.bowl===null)?'':v.bowl,
+          n?(v.kcal||0):'', n, v.meals||''].join(','));
       });
+      // 体重记录单独附一段，方便看曲线
+      var wl=(S.weightLog||[]).slice().sort(function(a,b){ return a.d<b.d?-1:1; });
+      if(wl.length){
+        lines.push('');
+        lines.push('体重记录');
+        lines.push('日期,kg,较上次');
+        for(var i=0;i<wl.length;i++){
+          var d=wl[i].kg-(i>0?wl[i-1].kg:wl[i].kg);
+          lines.push([wl[i].d, wl[i].kg, (i>0?(d>0?'+':'')+d.toFixed(2):'—')].join(','));
+        }
+      }
       var txt=lines.join('\n');
       if(navigator.clipboard&&navigator.clipboard.writeText){
         navigator.clipboard.writeText(txt).then(function(){ alert('已复制到剪贴板'); },function(){ alert(txt); });
