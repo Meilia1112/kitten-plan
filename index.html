@@ -157,6 +157,9 @@
 
   .food{padding:11px 0;border-bottom:1px solid var(--line)}
   .food:last-child{border-bottom:none}
+  .kb{font-size:10px;padding:1px 5px;border-radius:4px;margin-left:5px;vertical-align:2px;white-space:nowrap}
+  .kb.main{background:var(--green-bg);color:var(--green)}
+  .kb.treat{background:var(--amber-bg);color:var(--amber)}
   .food .l1{display:flex;gap:8px;align-items:center}
   .food input.nm{
     flex:1;min-width:0;border:0;border-bottom:1px solid transparent;background:transparent;
@@ -301,10 +304,10 @@
     </div>
 
     <div class="card">
-      <h2><span>今天额外加餐</span><em>汤罐 · 鸡胸 · 兔血</em></h2>
+      <h2><span>今天额外加餐</span><em>零食罐 · 零食餐包</em></h2>
       <div id="exRows"></div>
       <button type="button" class="addbtn" id="exAdd">＋ 加一项</button>
-      <p class="note">填进来的会算进当天热量，也会扣对应库存。</p>
+      <p class="note">只列「零食罐/餐包」，冻干在下面单独的区块里。填进来的会算进当天热量，也会扣对应库存。</p>
     </div>
 
     <div class="card">
@@ -419,7 +422,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30c</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30d</span></p>
     </div>
   </section>
 
@@ -437,23 +440,25 @@
 (function(){
   var SKEY='kitten-plan-v4', HKEY='kitten-hist-v4', OLD='kitten-plan-v3';
 
+  // t: 形态 dry/fd/wet　kind: main 主食 / treat 零食
   var FOODS=[
-    {id:'d1',n:'冠能幼猫粮',t:'dry',k:400,rmin:55,rmax:70},
-    {id:'d2',n:'比乐鲜系列',t:'dry',k:390},
-    {id:'f1',n:'蓝氏主食冻干',t:'fd',k:380,pieceG:1.5},
-    {id:'f2',n:'库卫鸡小胸冻干',t:'fd',k:390,pieceG:1.5},
-    {id:'f3',n:'小毛豆洁齿冻干',t:'fd',k:390,pieceG:2},
-    {id:'w1',n:'喵凡思主食罐',t:'wet',k:95},
-    {id:'w2',n:'帕蓝姆幼猫罐',t:'wet',k:90},
-    {id:'w3',n:'皇家 KLC 慕斯罐',t:'wet',k:100},
-    {id:'w4',n:'珍致主食罐',t:'wet',k:95},
-    {id:'w5',n:'格吾安鲜肉罐',t:'wet',k:105},
-    {id:'w6',n:'needcat 浓汤罐',t:'wet',k:55},
-    {id:'w7',n:'喵三餐餐包',t:'wet',k:75},
-    {id:'w8',n:'帕蓝姆汤罐',t:'wet',k:50},
-    {id:'w9',n:'小毛豆美浓汤',t:'wet',k:50},
-    {id:'w10',n:'爱喜雅零食包',t:'wet',k:60}
+    {id:'d1',n:'冠能幼猫粮',t:'dry',kind:'main',k:400,rmin:55,rmax:70},
+    {id:'d2',n:'比乐鲜系列',t:'dry',kind:'main',k:390},
+    {id:'f1',n:'蓝氏冻干',t:'fd',kind:'treat',k:380,pieceG:1.5},
+    {id:'f2',n:'库卫鸡小胸冻干',t:'fd',kind:'treat',k:390,pieceG:1.5},
+    {id:'f3',n:'小毛豆洁齿冻干',t:'fd',kind:'treat',k:390,pieceG:2},
+    {id:'w1',n:'喵凡思主食罐',t:'wet',kind:'main',k:95},
+    {id:'w2',n:'帕蓝姆幼猫罐',t:'wet',kind:'main',k:90},
+    {id:'w3',n:'皇家 KLC 慕斯罐',t:'wet',kind:'main',k:100},
+    {id:'w4',n:'珍致主食罐',t:'wet',kind:'main',k:95},
+    {id:'w5',n:'格吾安鲜肉罐',t:'wet',kind:'main',k:105},
+    {id:'w6',n:'needcat 浓汤罐',t:'wet',kind:'main',k:55},
+    {id:'w7',n:'喵三餐餐包',t:'wet',kind:'main',k:75},
+    {id:'w8',n:'帕蓝姆汤罐',t:'wet',kind:'treat',k:50},
+    {id:'w9',n:'小毛豆美浓汤',t:'wet',kind:'treat',k:50},
+    {id:'w10',n:'爱喜雅零食包',t:'wet',kind:'treat',k:60}
   ];
+  var TREAT_WET=['w8','w9','w10'];
   var D={
     birth:'2026-06-22',
     weightLog:[{d:'2026-11-06',kg:1.8}],
@@ -499,6 +504,12 @@
     if(!S.fdList.length) S.fdList=[{id:'f1',n:0,t:'15:00'},{id:'f3',n:2,t:'21:00'}];
   }
   if(!S.exList) S.exList=[];
+  S.foods.forEach(function(f){
+    if(f.kind) return;
+    if(f.t==='dry') f.kind='main';
+    else if(f.t==='fd') f.kind='treat';
+    else f.kind = (TREAT_WET.indexOf(f.id)>=0) ? 'treat' : 'main';
+  });
   var ckOk=false;
   if(S.foods){
     for(var ic=0;ic<S.foods.length;ic++){
@@ -527,7 +538,7 @@
 
   function foodById(id){ for(var i=0;i<S.foods.length;i++) if(S.foods[i].id===id) return S.foods[i]; return null; }
   function dryFood(){ var f=foodById(S.dryId); if(!f||f.t!=='dry') f=S.foods.filter(function(x){return x.t==='dry';})[0]; return f||{k:400,n:'干粮'}; }
-  function wetFood(){ var f=foodById(S.wetId); if(!f||f.t!=='wet') f=S.foods.filter(function(x){return x.t==='wet';})[0]; return f||{k:100,n:'湿粮'}; }
+  function wetFood(){ var f=foodById(S.wetId); if(!f||f.t!=='wet'||f.kind==='treat') f=S.foods.filter(function(x){return x.t==='wet'&&x.kind!=='treat';})[0]; return f||{k:100,n:'湿粮'}; }
   function fdFood(){ var f=foodById(S.fdId); if(!f||f.t!=='fd') f=S.foods.filter(function(x){return x.t==='fd';})[0]; return f||{k:380,n:'冻干'}; }
   function ckFood(){
     var f=foodById(S.ckId);
@@ -804,7 +815,7 @@
       var mark = st.cls==='bad' ? '（已过期）' : (st.cls==='warn' ? '（'+st.txt+'）' : '');
       var o='<option value="'+f.id+'">'+f.n+' · '+f.k+(mark?mark:'')+'</option>';
       if(f.t==='dry') dOpt+=o;
-      else if(f.t==='wet') wOpt+=o;
+      else if(f.t==='wet' && f.kind!=='treat') wOpt+=o;
     });
     sd.innerHTML=dOpt; sw.innerHTML=wOpt;
     sd.value=S.dryId; sw.value=S.wetId;
@@ -826,7 +837,7 @@
       var fd=S.foods.filter(function(x){return x.t==='dry';})[0];
       if(fd){ S.dryId=fd.id; ch=true; }
     }
-    if(!w || w.t!=='wet'){
+    if(!w || w.t!=='wet' || w.kind==='treat'){
       var fw=S.foods.filter(function(x){return x.t==='wet';})[0];
       if(fw){ S.wetId=fw.id; ch=true; }
     }
@@ -890,8 +901,9 @@
     var html='';
     keys.forEach(function(k){
       var it=e.act[k]||{};
-      var o2='<option value="">选食物</option>';
+      var o2='<option value="">选零食</option>';
       S.foods.forEach(function(f){
+        if(f.t!=='wet' || f.kind!=='treat') return;
         o2+='<option value="'+f.id+'"'+(f.id===it.id?' selected':'')+'>'+f.n+' · '+f.k+'</option>';
       });
       html+='<div class="fdrow" data-k="'+k+'">'+
@@ -1208,11 +1220,15 @@
       var st=foodStatus(f), lf=foodLeft(f);
       html+='<div class="food" data-id="'+f.id+'">'+
         '<div class="l1"><input class="nm" type="text" value="'+String(f.n).replace(/"/g,'&quot;')+'">'+
+        (f.kind==='treat'?'<span class="kb treat">零食</span>':'<span class="kb main">主食</span>')+
         '<button class="del" type="button" aria-label="删除">×</button></div>'+
         '<div class="l2"><input class="kj" type="number" min="20" max="600" value="'+f.k+'"><span>kcal / 100 g</span>'+
-        '<select class="tp"><option value="dry"'+(f.t==='dry'?' selected':'')+'>干粮</option>'+
-        '<option value="wet"'+(f.t==='wet'?' selected':'')+'>湿粮</option>'+
-        '<option value="fd"'+(f.t==='fd'?' selected':'')+'>冻干</option></select></div>'+
+        '<select class="tp">'+
+        '<option value="dry|main"'+(f.t==='dry'&&f.kind!=='treat'?' selected':'')+'>猫粮</option>'+
+        '<option value="fd|treat"'+(f.t==='fd'?' selected':'')+'>冻干</option>'+
+        '<option value="wet|main"'+(f.t==='wet'&&f.kind!=='treat'?' selected':'')+'>主食罐/餐包</option>'+
+        '<option value="wet|treat"'+(f.t==='wet'&&f.kind==='treat'?' selected':'')+'>零食罐/餐包</option>'+
+        '</select></div>'+
         '<div class="l3">'+
         (f.t==='fd'?'<label>每颗</label><input class="pg" type="number" min="0.5" max="10" step="0.1" value="'+(Number(f.pieceG)>0?f.pieceG:1.5)+'"><span class="u">g</span>':'')+
         '<label>到期</label><input class="exp" type="date" value="'+(f.exp||'')+'">'+
@@ -1239,16 +1255,16 @@
         f.k=v; saveS(); render();
       };
       row.querySelector('.tp').onchange=function(){
-        var nt=this.value;
+        var parts=String(this.value).split('|'), nt=parts[0], nk=parts[1]||'main';
         if(f.t==='dry' && nt!=='dry'){
           var drys=S.foods.filter(function(x){return x.t==='dry';});
-          if(drys.length<=1){ alert('至少要留一款干粮'); this.value='dry'; return; }
+          if(drys.length<=1){ alert('至少要留一款猫粮'); this.value='dry|main'; return; }
         }
-        if(f.t==='wet' && nt!=='wet'){
-          var wets=S.foods.filter(function(x){return x.t==='wet';});
-          if(wets.length<=1){ alert('至少要留一款湿粮；暂时不喂可以把“罐头启用日”往后调'); this.value='wet'; return; }
+        if(f.t==='wet' && f.kind!=='treat' && !(nt==='wet'&&nk!=='treat')){
+          var wets=S.foods.filter(function(x){return x.t==='wet'&&x.kind!=='treat'&&x.id!==f.id;});
+          if(wets.length<1){ alert('至少要留一款主食罐头或餐包；暂时不喂可以把“罐头启用日”往后调'); this.value='wet|main'; return; }
         }
-        f.t=nt;
+        f.t=nt; f.kind=nk;
         if(nt==='fd' && !(Number(f.pieceG)>0)) f.pieceG=1.5;
         saveS(); render(); renderFoods();
       };
