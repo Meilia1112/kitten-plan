@@ -293,7 +293,7 @@
         <div class="kc" id="kcWet2">—</div>
       </div>
       <div class="fdblock">
-        <div class="fdhead"><span>冻干</span><em>按颗计划 · 记录按克</em></div>
+        <div class="fdhead"><span>冻干</span><em>每天吃多少克</em></div>
         <div id="fdRows"></div>
         <button type="button" class="addbtn" id="fdAdd">＋ 加一款冻干</button>
       </div>
@@ -436,7 +436,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01b</span></p>
     </div>
   </section>
 
@@ -478,7 +478,7 @@
     weightLog:[{d:'2026-11-06',kg:1.8}],
     lunch:true, wetPct:null, wetStart:'2026-11-24', adultKg:3.5, vaxDate:'2026-11-15',
     times:{m1:'08:30',m2:'12:30',m3:'19:00',m4:'23:00',m5:'15:00',m6:'21:00'}, wet2Id:'',
-    fdList:[{id:'f1',n:0,t:'15:00'},{id:'f3',n:2,t:'21:00'}], exList:[],
+    fdList:[{id:'f1',g:0,t:'15:00'},{id:'f3',g:4,t:'21:00'}], exList:[],
     foods:FOODS, dryId:'d1', wetId:'w1', fdId:'f1', fdN:0, ckId:'f3', ckN:2
   };
 
@@ -515,8 +515,17 @@
     S.fdList=[];
     if(S.fdId) S.fdList.push({id:S.fdId,n:Number(S.fdN)||0,t:(S.times&&S.times.m5)||'15:00'});
     if(S.ckId) S.fdList.push({id:S.ckId,n:Number(S.ckN)||0,t:(S.times&&S.times.m6)||'21:00'});
-    if(!S.fdList.length) S.fdList=[{id:'f1',n:0,t:'15:00'},{id:'f3',n:2,t:'21:00'}];
+    if(!S.fdList.length) S.fdList=[{id:'f1',g:0,t:'15:00'},{id:'f3',g:4,t:'21:00'}];
   }
+  // 旧数据按颗存，转成克
+  S.fdList.forEach(function(x){
+    if(x.g===undefined || x.g===null){
+      var ff=foodById(x.id);
+      var pg=(ff&&Number(ff.pieceG)>0)?Number(ff.pieceG):1.5;
+      x.g=Math.round((Number(x.n)||0)*pg*10)/10;
+      delete x.n;
+    }
+  });
   if(!S.exList) S.exList=[];
   S.foods.forEach(function(f){
     if(f.kind) return;
@@ -678,14 +687,13 @@
     var kcal=70*Math.pow(wUse,0.75)*factor(weeks);
     // 冻干：可多款，按颗计划、按克记录
     var fdRows=[];
-    (S.fdList||[]).forEach(function(x){
+    (S.fdList||[]).forEach(function(x, fi){
       var f=foodById(x.id);
       if(!f || f.t!=='fd') return;
-      var n=Math.max(0,Math.round(Number(x.n)||0));
-      if(n<=0) return;
-      var pg=Number(f.pieceG)>0?Number(f.pieceG):1.5;
-      fdRows.push({key:'f'+fdRows.length, item:x, food:f, n:n, pg:pg,
-        g:Math.round(n*pg*10)/10, kc:Math.round(n*pg*((Number(f.k)||380)/100)*10)/10});
+      var g=Math.max(0,Math.round((Number(x.g)||0)*10)/10);
+      if(g<=0) return;
+      fdRows.push({key:'f'+fi, item:x, food:f, g:g,
+        kc:Math.round(g*((Number(f.k)||380)/100)*10)/10});
     });
     var fdKcal=0; fdRows.forEach(function(r){ fdKcal+=r.kc; });
     if(fdKcal>kcal) fdKcal=kcal;
@@ -713,8 +721,8 @@
     return {weeks:weeks,months:m,w:w,wUse:wUse,refW:refW,capped:capped,est:ew.est,kcal:Math.round(kcal),pct:pct,
             wetG:wetG,wetG1:wetG1,wetG2:wetG2,wf2:wf2,dryG:dryG,
             fdRows:fdRows, fdKcal:Math.round(fdKcal),
-            fdG:f0?f0.g:0, fdN:f0?f0.n:0, pieceG:f0?f0.pg:1.5, ff:f0?f0.food:{k:380,n:'冻干',pieceG:1.5},
-            ckG:f1?f1.g:0, ckN:f1?f1.n:0, ckPiece:f1?f1.pg:2, cf:f1?f1.food:{k:390,n:'洁齿冻干',pieceG:2},
+            fdG:f0?f0.g:0, fdN:0, pieceG:1.5, ff:f0?f0.food:{k:380,n:'冻干'},
+            ckG:f1?f1.g:0, ckN:0, ckPiece:2, cf:f1?f1.food:{k:390,n:'洁齿冻干'},
             wetOn:wetOn(),day:wetDays(),df:df,wf:wf,
             actual:Math.round(dryG*((Number(df.k)||400)/100)+usedWet+fdKcal)};
   }
@@ -747,9 +755,9 @@
       {id:'m4',time:T('m4'),name:'睡前',dry:arr[3],wet:0,fd:0,desc:'干粮留 5 g 在碗里过夜'}
     ];
     (c.fdRows||[]).forEach(function(r){
-      list.push({id:r.key, time:(r.item.t||'15:00'), name:'冻干', dry:0,wet:0,
-        fd:r.g, fdN:r.n, food:r.food, pieceG:r.pg,
-        desc:r.food.n+' '+r.g+' g（约 '+r.n+' 颗）'});
+      var tt=(S.times&&S.times[r.key])?S.times[r.key]:(r.item.t||'15:00');
+      list.push({id:r.key, time:tt, name:'冻干', dry:0,wet:0,
+        fd:r.g, food:r.food, desc:r.food.n+' '+r.g+' g'});
     });
     list.sort(function(a,b){ return a.time<b.time?-1:1; });
     return list;
@@ -888,8 +896,8 @@
       });
       html+='<div class="fdrow" data-i="'+i+'">'+
         '<select class="fds">'+o2+'</select>'+
-        '<input class="fdn" type="number" min="0" max="20" step="1" value="'+(Number(x.n)||0)+'">'+
-        '<span class="u">颗</span>'+
+        '<input class="fdn" type="number" min="0" max="60" step="0.5" value="'+(Number(x.g)||0)+'">'+
+        '<span class="u">g</span>'+
         '<button type="button" class="x" aria-label="删除">×</button>'+
       '</div>';
     });
@@ -898,8 +906,8 @@
       var sel=row.querySelector('.fds'), inp=row.querySelector('.fdn'), del=row.querySelector('.x');
       sel.onchange=function(){ S.fdList[i].id=this.value; saveS(); render(); renderFdRows(); };
       inp.onchange=function(){
-        var v=Number(this.value); if(isNaN(v)||v<0) v=0; if(v>20) v=20;
-        S.fdList[i].n=Math.round(v); saveS(); render();
+        var v=Number(this.value); if(isNaN(v)||v<0) v=0; if(v>60) v=60;
+        S.fdList[i].g=Math.round(v*10)/10; saveS(); render();
       };
       del.onclick=function(){
         if(S.fdList.length<=1) return;
@@ -1277,7 +1285,7 @@
         '<option value="wet|treat"'+(f.t==='wet'&&f.kind==='treat'?' selected':'')+'>零食罐/餐包</option>'+
         '</select></div>'+
         '<div class="l3">'+
-        (f.t==='fd'?'<label>每颗</label><input class="pg" type="number" min="0.5" max="10" step="0.1" value="'+(Number(f.pieceG)>0?f.pieceG:1.5)+'"><span class="u">g</span>':'')+
+
         '<label>到期</label><input class="exp" type="date" value="'+(f.exp||'')+'">'+
         '<label>开封</label><input class="opn" type="date" value="'+(f.open||'')+'">'+
         '<input class="life" type="number" min="0" max="180" step="1" placeholder="天" value="'+(Number(f.life)>0?f.life:'')+'">'+
@@ -1503,7 +1511,7 @@
       var pick=null;
       S.foods.forEach(function(f){ if(f.t==='fd' && !used[f.id] && !pick) pick=f; });
       if(!pick){ alert('食物库里没有其它冻干了，先去「设置 → 食物库」加一款'); return; }
-      S.fdList.push({id:pick.id,n:0,t:'12:00'});
+      S.fdList.push({id:pick.id,g:0,t:'12:00'});
       saveS(); render(); renderFdRows();
     };
 
