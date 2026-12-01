@@ -89,21 +89,13 @@
   .daybar .dl{flex:1;text-align:center;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
   .daybar .dl.edit{color:var(--amber);font-weight:600}
   .daybar .dback{width:auto;padding:0 11px;font-size:12px;height:28px;border-color:#e6d3b0;color:var(--amber);background:var(--amber-bg)}
-  .fdblock{padding:10px 0 0;border-top:1px solid var(--line);margin-top:2px}
-  .fdhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
-  .fdhead span{font-size:13px;color:var(--sub);width:38px;flex:0 0 38px}
-  .fdhead em{font-style:normal;font-size:11.5px;color:#a8a69c}
-  .fdrow{display:flex;align-items:center;gap:6px;margin-bottom:7px}
-  .fdrow select{flex:1;min-width:0}
-  .fdrow input{width:48px;flex:0 0 48px;border:1px solid var(--line);border-radius:8px;
-    padding:6px 6px;font-size:13.5px;text-align:right;font-family:inherit;
-    background:#fff;color:var(--ink);font-variant-numeric:tabular-nums}
-  .fdrow .u{font-size:11.5px;color:var(--sub)}
-  .fdrow .x{border:0;background:transparent;color:#b9b7ae;font-size:17px;line-height:1;
-    padding:2px 4px;cursor:pointer}
-  .addbtn{border:1px dashed var(--line);background:transparent;color:var(--sub);
-    font-family:inherit;font-size:12.5px;padding:7px 10px;border-radius:9px;width:100%;cursor:pointer}
-  .addbtn:active{background:#f3f1ec}
+  .del2{border:0;background:transparent;color:#cfcdc4;font-size:16px;line-height:1;
+    padding:4px 2px 4px 4px;cursor:pointer;flex:0 0 auto}
+  .del2:active{color:var(--red)}
+  .addrow{border:0;background:transparent;color:var(--sub);font-family:inherit;
+    font-size:12.5px;text-align:left;padding:2px 0;cursor:pointer;flex:1}
+  .addrow:active{color:var(--green)}
+  .pick .kc small{font-size:10.5px;color:#a8a69c;display:block;margin-top:1px}
   .pick .lb{white-space:nowrap;width:38px;flex:0 0 38px;font-size:13px;color:var(--sub)}
   .pick select{
     flex:1;min-width:0;appearance:none;border:1px solid var(--line);background:#fff;
@@ -292,10 +284,10 @@
         <select id="selWet2"></select>
         <div class="kc" id="kcWet2">—</div>
       </div>
-      <div class="fdblock">
-        <div class="fdhead"><span>冻干</span><em>吃了多少在下面填</em></div>
-        <div id="fdRows"></div>
-        <button type="button" class="addbtn" id="fdAdd">＋ 加一款冻干</button>
+      <div id="fdRows"></div>
+      <div class="pick" style="border-bottom:none">
+        <div class="lb"></div>
+        <button type="button" class="addrow" id="fdAdd">＋ 加一款冻干</button>
       </div>
       <p class="note" id="foodNote"></p>
     </div>
@@ -320,7 +312,10 @@
     <div class="card">
       <h2><span>今天额外加餐</span><em>零食罐 · 零食餐包</em></h2>
       <div id="exRows"></div>
-      <button type="button" class="addbtn" id="exAdd">＋ 加一项</button>
+      <div class="pick" style="border-bottom:none">
+        <div class="lb"></div>
+        <button type="button" class="addrow" id="exAdd">＋ 加一项</button>
+      </div>
       <p class="note">只选吃什么，克数到上面时间线里填。加餐不计入计划，吃了就算当天的实际摄入。</p>
     </div>
 
@@ -436,7 +431,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01c</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01d</span></p>
     </div>
   </section>
 
@@ -894,11 +889,17 @@
     if(ch) saveS();
   }
 
-  function renderFdRows(){
+  function renderFdRows(c){
     var box=document.getElementById('fdRows');
     if(!box) return;
+    var list=S.fdList||[];
+    if(!list.length){
+      box.innerHTML='<div class="pick"><div class="lb">冻干</div>'+
+        '<div style="flex:1;font-size:12.5px;color:var(--sub)">今天不吃冻干</div></div>';
+      return;
+    }
     var html='';
-    (S.fdList||[]).forEach(function(x,i){
+    list.forEach(function(x,i){
       var o2='';
       S.foods.forEach(function(f){
         if(f.t!=='fd') return;
@@ -906,19 +907,22 @@
         var mk=st.cls==='bad'?'（已过期）':'';
         o2+='<option value="'+f.id+'"'+(f.id===x.id?' selected':'')+'>'+f.n+mk+'</option>';
       });
-      html+='<div class="fdrow" data-i="'+i+'">'+
+      var sug='';
+      (c&&c.fdRows||[]).forEach(function(r){ if(r.key==='f'+i) sug=r.g+' g'; });
+      html+='<div class="pick">'+
+        '<div class="lb">'+(i===0?'冻干':'')+'</div>'+
         '<select class="fds">'+o2+'</select>'+
-        '<button type="button" class="x" aria-label="删除">×</button>'+
+        '<div class="kc">'+(sug||'—')+'</div>'+
+        '<button type="button" class="del2" aria-label="删除">×</button>'+
       '</div>';
     });
     box.innerHTML=html;
-    Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row,i){
-      var sel=row.querySelector('.fds'), del=row.querySelector('.x');
-      sel.onchange=function(){ S.fdList[i].id=this.value; saveS(); render(); renderFdRows(); };
-      del.onclick=function(){
-        if(S.fdList.length<=1) return;
-        S.fdList.splice(i,1); saveS(); render(); renderFdRows();
-      };
+    Array.prototype.forEach.call(box.querySelectorAll('.pick'),function(row,i){
+      var sel=row.querySelector('.fds');
+      if(!sel) return;
+      var del=row.querySelector('.del2');
+      sel.onchange=function(){ S.fdList[i].id=this.value; saveS(); render(); };
+      if(del) del.onclick=function(){ S.fdList.splice(i,1); saveS(); render(); };
     });
   }
 
@@ -932,22 +936,26 @@
       return;
     }
     var html='';
-    keys.forEach(function(k){
+    keys.forEach(function(k,idx){
       var it=e.act[k]||{};
       var o2='<option value="">选零食</option>';
       S.foods.forEach(function(f){
         if(f.t!=='wet' || f.kind!=='treat') return;
         o2+='<option value="'+f.id+'"'+(f.id===it.id?' selected':'')+'>'+f.n+' · '+f.k+'</option>';
       });
-      html+='<div class="fdrow" data-k="'+k+'">'+
+      var amt=Number(it.g)>0?(it.g+' g'):'—';
+      html+='<div class="pick" data-k="'+k+'">'+
+        '<div class="lb">'+(idx===0?'加餐':'')+'</div>'+
         '<select class="exs">'+o2+'</select>'+
-        '<button type="button" class="x" aria-label="删除">×</button>'+
+        '<div class="kc">'+amt+'</div>'+
+        '<button type="button" class="del2" aria-label="删除">×</button>'+
       '</div>';
     });
     box.innerHTML=html;
-    Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row){
+    Array.prototype.forEach.call(box.querySelectorAll('.pick'),function(row){
       var k=row.getAttribute('data-k');
-      var sel=row.querySelector('.exs'), del=row.querySelector('.x');
+      if(!k) return;
+      var sel=row.querySelector('.exs'), del=row.querySelector('.del2');
       sel.onchange=function(){
         var ee=entry(true);
         if(!ee.act[k]) ee.act[k]={g:0};
@@ -1004,7 +1012,7 @@
         bh.innerHTML='<span style="color:var(--sub)">没剩就按计划全添</span>';
       }
     }
-    renderFdRows();
+    renderFdRows(c);
     renderExRows();
     var note=document.getElementById('foodNote');
     var warns=[];
@@ -1514,7 +1522,7 @@
       S.foods.forEach(function(f){ if(f.t==='fd' && !used[f.id] && !pick) pick=f; });
       if(!pick){ alert('食物库里没有其它冻干了，先去「设置 → 食物库」加一款'); return; }
       S.fdList.push({id:pick.id,g:0,t:'12:00'});
-      saveS(); render(); renderFdRows();
+      saveS(); render();
     };
 
     var exa=document.getElementById('exAdd');
