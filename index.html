@@ -293,7 +293,7 @@
         <div class="kc" id="kcWet2">—</div>
       </div>
       <div class="fdblock">
-        <div class="fdhead"><span>冻干</span><em>每天吃多少克</em></div>
+        <div class="fdhead"><span>冻干</span><em>吃了多少在下面填</em></div>
         <div id="fdRows"></div>
         <button type="button" class="addbtn" id="fdAdd">＋ 加一款冻干</button>
       </div>
@@ -321,7 +321,7 @@
       <h2><span>今天额外加餐</span><em>零食罐 · 零食餐包</em></h2>
       <div id="exRows"></div>
       <button type="button" class="addbtn" id="exAdd">＋ 加一项</button>
-      <p class="note">只列「零食罐/餐包」，冻干在下面单独的区块里。填进来的会算进当天热量，也会扣对应库存。</p>
+      <p class="note">只选吃什么，克数到上面时间线里填。加餐不计入计划，吃了就算当天的实际摄入。</p>
     </div>
 
     <div class="card">
@@ -436,7 +436,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01b</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01c</span></p>
     </div>
   </section>
 
@@ -687,13 +687,14 @@
     var kcal=70*Math.pow(wUse,0.75)*factor(weeks);
     // 冻干：可多款，按颗计划、按克记录
     var fdRows=[];
+    var fdBudget=kcal*0.05; // 每款冻干预留 5% 热量，克数自动折算
     (S.fdList||[]).forEach(function(x, fi){
       var f=foodById(x.id);
       if(!f || f.t!=='fd') return;
-      var g=Math.max(0,Math.round((Number(x.g)||0)*10)/10);
-      if(g<=0) return;
+      var kk=Number(f.k)||380;
+      var g=Math.round(fdBudget/(kk/100)*10)/10;
       fdRows.push({key:'f'+fi, item:x, food:f, g:g,
-        kc:Math.round(g*((Number(f.k)||380)/100)*10)/10});
+        kc:Math.round(fdBudget*10)/10});
     });
     var fdKcal=0; fdRows.forEach(function(r){ fdKcal+=r.kc; });
     if(fdKcal>kcal) fdKcal=kcal;
@@ -736,7 +737,7 @@
     return r;
   }
 
-  function split(c){
+  function split(c,e){
     var n=(c.weeks!=null && c.weeks>=26)?3:4;
     var r=ratios(c.wetG,S.lunch,n);
     var arr=r.map(function(x){ return Math.round(c.dryG*x); });
@@ -754,6 +755,17 @@
       {id:'m3',time:T('m3'),name:'晚餐',dry:arr[2],wet:w1,wet2:w2,fd:0,wf2:c.wf2,desc:wetDesc},
       {id:'m4',time:T('m4'),name:'睡前',dry:arr[3],wet:0,fd:0,desc:'干粮留 5 g 在碗里过夜'}
     ];
+    // 额外加餐也排进时间线，克数在那一行填
+    Object.keys((e&&e.act)||{}).forEach(function(k){
+      if(!/^x\d+$/.test(k)) return;
+      var it=e.act[k];
+      if(!it || !it.id) return;
+      var f=foodById(it.id);
+      if(!f) return;
+      var tt=(S.times&&S.times[k])?S.times[k]:'16:00';
+      list.push({id:k, time:tt, name:'加餐', ex:true, dry:0, wet:0, food:f,
+        desc:f.n});
+    });
     (c.fdRows||[]).forEach(function(r){
       var tt=(S.times&&S.times[r.key])?S.times[r.key]:(r.item.t||'15:00');
       list.push({id:r.key, time:tt, name:'冻干', dry:0,wet:0,
@@ -896,19 +908,13 @@
       });
       html+='<div class="fdrow" data-i="'+i+'">'+
         '<select class="fds">'+o2+'</select>'+
-        '<input class="fdn" type="number" min="0" max="60" step="0.5" value="'+(Number(x.g)||0)+'">'+
-        '<span class="u">g</span>'+
         '<button type="button" class="x" aria-label="删除">×</button>'+
       '</div>';
     });
     box.innerHTML=html;
     Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row,i){
-      var sel=row.querySelector('.fds'), inp=row.querySelector('.fdn'), del=row.querySelector('.x');
+      var sel=row.querySelector('.fds'), del=row.querySelector('.x');
       sel.onchange=function(){ S.fdList[i].id=this.value; saveS(); render(); renderFdRows(); };
-      inp.onchange=function(){
-        var v=Number(this.value); if(isNaN(v)||v<0) v=0; if(v>60) v=60;
-        S.fdList[i].g=Math.round(v*10)/10; saveS(); render();
-      };
       del.onclick=function(){
         if(S.fdList.length<=1) return;
         S.fdList.splice(i,1); saveS(); render(); renderFdRows();
@@ -935,25 +941,17 @@
       });
       html+='<div class="fdrow" data-k="'+k+'">'+
         '<select class="exs">'+o2+'</select>'+
-        '<input class="exg" type="number" min="0" max="300" step="1" value="'+(Number(it.g)||0)+'">'+
-        '<span class="u">g</span>'+
         '<button type="button" class="x" aria-label="删除">×</button>'+
       '</div>';
     });
     box.innerHTML=html;
     Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row){
       var k=row.getAttribute('data-k');
-      var sel=row.querySelector('.exs'), inp=row.querySelector('.exg'), del=row.querySelector('.x');
+      var sel=row.querySelector('.exs'), del=row.querySelector('.x');
       sel.onchange=function(){
         var ee=entry(true);
         if(!ee.act[k]) ee.act[k]={g:0};
         ee.act[k].id=this.value; saveH(); render();
-      };
-      inp.onchange=function(){
-        var v=Number(this.value); if(isNaN(v)||v<0) v=0;
-        var ee=entry(true);
-        if(!ee.act[k]) ee.act[k]={id:''};
-        ee.act[k].g=Math.round(v); saveH(); render();
       };
       del.onclick=function(){ var ee=entry(true); delete ee.act[k]; saveH(); render(); };
     });
@@ -961,7 +959,7 @@
 
   function render(){
     normalize();
-    var c=compute(), meals=split(c), e=entry();
+    var c=compute(), e=entry(), meals=split(c,e);
     // 库存扣减优先用实际吃了多少；没记录才按计划值算
     var at0=actualTotals(e,c,meals.filter(function(m){return !m.skip;}));
     var has=at0.filled>0;
@@ -1020,7 +1018,7 @@
     }else if(c.wetG>0 && Number(c.wf.k)<70){
       note.innerHTML='<span style="color:var(--amber)">这款热量只有 '+c.wf.k+' kcal/100 g，多半是汤罐。热量靠份量补会把胃撑大而蛋白不够，建议换主食罐，或只当加餐。</span>';
     }else{
-      note.textContent='换粮、换罐头时在上面的下拉里选一下，克数会跟着重算。';
+      note.textContent='换粮、换冻干时在上面的下拉里选一下，配比会跟着重算。';
     }
 
     var box=document.getElementById('phaseBox');
@@ -1083,6 +1081,10 @@
       if(m.dry>0){
         v=actVal(e,m.id,'dry');
         ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="1" data-m="'+m.id+'" data-k="dry" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
+      }
+      if(m.ex){
+        v=actVal(e,m.id,'g');
+        ins+='<label>'+m.food.n+' <input type="number" inputmode="decimal" min="0" max="300" step="1" data-m="'+m.id+'" data-k="g" placeholder="0" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.fd>0){
         v=actVal(e,m.id,'g');
