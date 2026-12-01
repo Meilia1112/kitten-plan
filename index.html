@@ -82,6 +82,13 @@
 
   .pick{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
   .pick:last-child{border-bottom:none;padding-bottom:2px}
+  .daybar{display:flex;align-items:center;gap:6px;margin:12px 0 0}
+  .daybar button{border:1px solid var(--line);background:var(--card);color:var(--sub);
+    width:30px;height:30px;border-radius:9px;font-size:16px;line-height:1;cursor:pointer;font-family:inherit;padding:0}
+  .daybar button:active{background:#f3f1ec}
+  .daybar .dl{flex:1;text-align:center;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .daybar .dl.edit{color:var(--amber);font-weight:600}
+  .daybar .dback{width:auto;padding:0 11px;font-size:12px;height:28px;border-color:#e6d3b0;color:var(--amber);background:var(--amber-bg)}
   .fdblock{padding:10px 0 0;border-top:1px solid var(--line);margin-top:2px}
   .fdhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
   .fdhead span{font-size:13px;color:var(--sub);width:38px;flex:0 0 38px}
@@ -246,6 +253,13 @@
   <section id="tab-today">
     <div id="phaseBox"></div>
 
+    <div class="daybar">
+      <button type="button" id="dayPrev" aria-label="前一天">‹</button>
+      <span class="dl" id="dayLabel">今天</span>
+      <button type="button" id="dayNext" aria-label="后一天">›</button>
+      <button type="button" id="dayToday" class="dback" style="display:none">回到今天</button>
+    </div>
+
     <div class="card">
       <h2><span>早上碗里剩多少</span><em>剩的留着吃，少添这么多</em></h2>
       <div class="pick" style="border-bottom:none">
@@ -293,7 +307,7 @@
     </div>
 
     <div class="card">
-      <h2><span>今天 · <span id="todayText"></span></span><em id="doneText"></em></h2>
+      <h2><span><span id="dayHead">今天</span> · <span id="todayText"></span></span><em id="doneText"></em></h2>
       <div id="mealList"></div>
       <div class="total">
         <span>今天已吃</span>
@@ -422,7 +436,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-11-30e</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01</span></p>
     </div>
   </section>
 
@@ -527,6 +541,8 @@
 
   function pad(n){ return n<10?'0'+n:''+n; }
   function today(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  var EDIT=null; // 非空表示正在补填某一天
+  function curDay(){ return EDIT || today(); }
   function parseD(s){ var d=new Date(s+'T00:00:00'); return isNaN(d)?null:d; }
   function daysSince(s){
     var d=parseD(s); if(!d) return null;
@@ -739,13 +755,16 @@
     return list;
   }
 
-  function entry(){
-    var k=today();
-    if(!H[k]) H[k]={dry:0,wet:0,kcal:0,meals:0,ids:{}};
+  // create=false 时只读：页面渲染不该凭空给某天造一条空记录
+  function entry(create){
+    var k=curDay();
+    if(!H[k]){
+      if(!create) return {dry:0,wet:0,kcal:0,meals:0,ids:{},act:{}};
+      H[k]={dry:0,wet:0,kcal:0,meals:0,ids:{},act:{}};
+    }
     if(!H[k].ids) H[k].ids={};
     if(!H[k].act) H[k].act={};
     var a=H[k].act;
-    // 旧版冻干记录（m5/m6）迁到新的条目键
     if(a.m5 && !a.f0){ a.f0=a.m5; delete a.m5; }
     if(a.m6 && !a.f1){ a.f1=a.m6; delete a.m6; }
     return H[k];
@@ -917,13 +936,18 @@
     Array.prototype.forEach.call(box.querySelectorAll('.fdrow'),function(row){
       var k=row.getAttribute('data-k');
       var sel=row.querySelector('.exs'), inp=row.querySelector('.exg'), del=row.querySelector('.x');
-      sel.onchange=function(){ if(!e.act[k]) e.act[k]={g:0}; e.act[k].id=this.value; saveH(); render(); };
+      sel.onchange=function(){
+        var ee=entry(true);
+        if(!ee.act[k]) ee.act[k]={g:0};
+        ee.act[k].id=this.value; saveH(); render();
+      };
       inp.onchange=function(){
         var v=Number(this.value); if(isNaN(v)||v<0) v=0;
-        if(!e.act[k]) e.act[k]={id:''};
-        e.act[k].g=Math.round(v); saveH(); render();
+        var ee=entry(true);
+        if(!ee.act[k]) ee.act[k]={id:''};
+        ee.act[k].g=Math.round(v); saveH(); render();
       };
-      del.onclick=function(){ delete e.act[k]; saveH(); render(); };
+      del.onclick=function(){ var ee=entry(true); delete ee.act[k]; saveH(); render(); };
     });
   }
 
@@ -1028,11 +1052,13 @@
     box.innerHTML=boxHtml;
 
     var now=new Date(), mins=now.getHours()*60+now.getMinutes(), idx=-1;
-    meals.forEach(function(m,i){
-      if(m.skip) return;
-      var p=m.time.split(':'), t=(+p[0])*60+(+p[1]);
-      if(mins>=t-30 && mins<t+150) idx=i;
-    });
+    if(curDay()===today()){
+      meals.forEach(function(m,i){
+        if(m.skip) return;
+        var p=m.time.split(':'), t=(+p[0])*60+(+p[1]);
+        if(mins>=t-30 && mins<t+150) idx=i;
+      });
+    }
 
     var html='';
     meals.forEach(function(m,i){
@@ -1066,8 +1092,19 @@
     });
     document.getElementById('mealList').innerHTML=html;
 
-    var d=new Date();
-    document.getElementById('todayText').textContent=(d.getMonth()+1)+' 月 '+d.getDate()+' 日';
+    var dd=parseD(curDay()), dn=new Date();
+    var isToday=(curDay()===today());
+    var lbl=document.getElementById('dayLabel');
+    if(lbl){
+      lbl.textContent = isToday ? ('今天 · '+(dn.getMonth()+1)+' 月 '+dn.getDate()+' 日')
+                                : ((dd.getMonth()+1)+' 月 '+dd.getDate()+' 日 · 补填');
+      lbl.className = isToday ? 'dl' : 'dl edit';
+      var rt=document.getElementById('dayToday');
+      if(rt) rt.style.display = isToday ? 'none' : '';
+    }
+    document.getElementById('todayText').textContent=(dd.getMonth()+1)+' 月 '+dd.getDate()+' 日';
+    var dh=document.getElementById('dayHead');
+    if(dh) dh.textContent = isToday ? '今天' : '补填';
 
     var total=meals.filter(function(m){return !m.skip;});
     var at=actualTotals(e,c,total);
@@ -1160,11 +1197,21 @@
         var done=Object.keys(ids).length;
         var pct=n?Math.min(100,Math.round(done/n*100)):0;
         var dt=parseD(k), wk=['日','一','二','三','四','五','六'][dt.getDay()];
-        html+='<div class="hist"><div class="d">'+(dt.getMonth()+1)+'/'+dt.getDate()+'<small>周'+wk+'</small></div>'+
+        html+='<div class="hist" data-d="'+k+'"><div class="d">'+(dt.getMonth()+1)+'/'+dt.getDate()+'<small>周'+wk+'</small></div>'+
           '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
           '<div class="v">'+done+'/'+n+' 餐 · '+(v.dry||0)+'g</div></div>';
       });
       document.getElementById('histList').innerHTML=html;
+      Array.prototype.forEach.call(document.querySelectorAll('#histList .hist'),function(row){
+        row.style.cursor='pointer';
+        row.onclick=function(){
+          var d=this.getAttribute('data-d');
+          EDIT=(d===today())?null:d;
+          var nb=document.querySelector('nav button[data-tab="today"]');
+          if(nb) nb.click();
+          render();
+        };
+      });
     }
     var allKeys=Object.keys(H).sort();
     var all=allKeys.map(function(k){
@@ -1319,7 +1366,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('.ins input'),function(inp){
       inp.onchange=function(){
-        var e=entry();
+        var e=entry(true);
         var mid=this.getAttribute('data-m'), key=this.getAttribute('data-k');
         var raw=String(this.value).trim();
         if(!e.act[mid]) e.act[mid]={};
@@ -1428,9 +1475,23 @@
       if(v && v===S.wetId){ this.value=S.wet2Id||''; alert('和第一款是同一个，换一个'); return; }
       S.wet2Id=v; saveS(); render();
     };
+    function shiftDay(n){
+      var cur=parseD(curDay());
+      cur.setDate(cur.getDate()+n);
+      var nd=cur.getFullYear()+'-'+pad(cur.getMonth()+1)+'-'+pad(cur.getDate());
+      var t=today();
+      if(nd>t) nd=t;
+      EDIT=(nd===t)?null:nd;
+      render();
+    }
+    var dp=document.getElementById('dayPrev'), dn2=document.getElementById('dayNext'), dt=document.getElementById('dayToday');
+    if(dp) dp.onclick=function(){ shiftDay(-1); };
+    if(dn2) dn2.onclick=function(){ shiftDay(1); };
+    if(dt) dt.onclick=function(){ EDIT=null; render(); };
+
     var biel=document.getElementById('inBowl');
     if(biel) biel.onchange=function(){
-      var e=entry(), v=String(this.value).trim();
+      var e=entry(true), v=String(this.value).trim();
       if(v===''){ delete e.bowl; }
       else { e.bowl=Math.max(0,Number(v)||0); }
       saveH(); render();
@@ -1448,7 +1509,7 @@
 
     var exa=document.getElementById('exAdd');
     if(exa) exa.onclick=function(){
-      var e=entry();
+      var e=entry(true);
       var n=0; while(e.act['x'+n]) n++;
       e.act['x'+n]={id:'',g:0};
       saveH(); render();
