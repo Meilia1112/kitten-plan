@@ -257,7 +257,7 @@
       <div class="pick" style="border-bottom:none">
         <div class="lb">剩粮</div>
         <div style="display:flex;align-items:center;gap:5px">
-          <input type="number" id="inBowl" inputmode="decimal" min="0" max="200" step="1"
+          <input type="number" id="inBowl" inputmode="decimal" min="0" max="200" step="0.1"
                  style="width:64px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;
                         font-size:14px;text-align:right;font-family:inherit;background:#fff;color:var(--ink)"
                  placeholder="0">
@@ -431,7 +431,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01e</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01f</span></p>
     </div>
   </section>
 
@@ -682,7 +682,7 @@
     var kcal=70*Math.pow(wUse,0.75)*factor(weeks);
     // 冻干：可多款，按颗计划、按克记录
     var fdRows=[];
-    var fdBudget=kcal*0.05; // 每款冻干预留 5% 热量，克数自动折算
+    var fdBudget=kcal*0.03; // 每款冻干预留 3% 热量，克数自动折算
     (S.fdList||[]).forEach(function(x, fi){
       var f=foodById(x.id);
       if(!f || f.t!=='fd') return;
@@ -1080,26 +1080,26 @@
       var ins='', v;
       if(m.wet>0){
         v=actVal(e,m.id,'wet');
-        ins+='<label>罐头① <input type="number" inputmode="decimal" min="0" max="400" step="1" data-m="'+m.id+'" data-k="wet" placeholder="'+m.wet+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>罐头① <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet" placeholder="'+m.wet+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.wet2>0){
         v=actVal(e,m.id,'wet2');
-        ins+='<label>罐头② <input type="number" inputmode="decimal" min="0" max="400" step="1" data-m="'+m.id+'" data-k="wet2" placeholder="'+m.wet2+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>罐头② <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet2" placeholder="'+m.wet2+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.dry>0){
         v=actVal(e,m.id,'dry');
-        ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="1" data-m="'+m.id+'" data-k="dry" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="0.1" data-m="'+m.id+'" data-k="dry" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.ex){
         v=actVal(e,m.id,'g');
-        ins+='<label>'+m.food.n+' <input type="number" inputmode="decimal" min="0" max="300" step="1" data-m="'+m.id+'" data-k="g" placeholder="0" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>'+m.food.n+' <input type="number" inputmode="decimal" min="0" max="300" step="0.1" data-m="'+m.id+'" data-k="g" placeholder="0" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.fd>0){
         v=actVal(e,m.id,'g');
         if(v===''){ var ov=actVal(e,m.id,'fdG'); if(ov!=='') v=ov; }
         if(v===''){ var ov2=actVal(e,m.id,'fd'); if(ov2!=='') v=Math.round(Number(ov2)*(Number(m.pieceG)||1.5)*10)/10; }
         var nm=(m.food&&m.food.n)?(/洁齿/.test(m.food.n)?'洁齿':'冻干'):'冻干';
-        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.5" data-m="'+m.id+'" data-k="g" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.1" data-m="'+m.id+'" data-k="g" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
       }
       html+='<div class="meal'+(i===idx?' now':'')+'">'+
         '<div class="time"><input type="time" class="tm" data-m="'+m.id+'" value="'+m.time+'"></div>'+
@@ -1511,7 +1511,7 @@
     if(biel) biel.onchange=function(){
       var e=entry(true), v=String(this.value).trim();
       if(v===''){ delete e.bowl; }
-      else { e.bowl=Math.max(0,Number(v)||0); }
+      else { e.bowl=Math.round(Math.max(0,Number(v)||0)*10)/10; }
       saveH(); render();
     };
     var fda=document.getElementById('fdAdd');
