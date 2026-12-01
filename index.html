@@ -431,7 +431,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01d</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01e</span></p>
     </div>
   </section>
 
@@ -1026,7 +1026,7 @@
     }else if(c.wetG>0 && Number(c.wf.k)<70){
       note.innerHTML='<span style="color:var(--amber)">这款热量只有 '+c.wf.k+' kcal/100 g，多半是汤罐。热量靠份量补会把胃撑大而蛋白不够，建议换主食罐，或只当加餐。</span>';
     }else{
-      note.textContent='换粮、换冻干时在上面的下拉里选一下，配比会跟着重算。';
+      note.textContent='冻干右侧是按热量预留的量，不是你该喂的量——实际吃了多少在上面时间线里填。当天不吃就把那一款删掉，热量会回到干粮里。';
     }
 
     var box=document.getElementById('phaseBox');
