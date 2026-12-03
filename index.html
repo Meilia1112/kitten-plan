@@ -418,20 +418,25 @@
     </div>
 
     <div class="card">
-      <h2>湿粮占比</h2>
-      <div class="slider">
-        <div class="row"><span>占每日热量</span><b id="wetPctText">15%</b></div>
-        <input type="range" id="inWetPct" min="0" max="50" step="5">
+      <h2>每天湿粮</h2>
+      <div class="pick" style="border-bottom:none">
+        <div class="lb">给</div>
+        <div style="display:flex;align-items:center;gap:5px">
+          <input type="number" id="inWetDaily" inputmode="decimal" min="0" max="300" step="5"
+                 style="width:70px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;
+                        font-size:14px;text-align:right;font-family:inherit;background:#fff;color:var(--ink)">
+          <span style="font-size:12px;color:var(--sub)">g</span>
+        </div>
+        <div class="kc" id="wetDailyHint">—</div>
       </div>
-      <p class="note">默认按月龄自动。手动拖过就不再自动。</p>
-      <button class="btn" type="button" id="btnAuto">恢复按月龄自动</button>
+      <p class="note">湿粮当补水加餐给，不占正餐。干粮按「总热量 − 湿粮 − 冻干」倒算。<br>便便偏干的话，湿粮里兑一半温水，比加量更管用——水进去了，热量没变。</p>
     </div>
 
     <div class="card">
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03b</span></p>
     </div>
   </section>
 
@@ -471,7 +476,7 @@
   var D={
     birth:'2026-06-22',
     weightLog:[{d:'2026-11-06',kg:1.8}],
-    lunch:true, wetPct:null, wetStart:'2026-11-24', adultKg:3.5, vaxDate:'2026-11-15',
+    lunch:true, wetPct:null, wetDaily:40, wetStart:'2026-11-24', adultKg:3.5, vaxDate:'2026-11-15',
     times:{m1:'08:30',m2:'12:30',m3:'19:00',m4:'23:00',m5:'15:00',m6:'21:00'}, wet2Id:'',
     fdList:[{id:'f1',g:0,t:'15:00'},{id:'f3',g:4,t:'21:00'}], exList:[],
     foods:FOODS, dryId:'d1', wetId:'w1', fdId:'f1', fdN:0, ckId:'f3', ckN:2
@@ -506,6 +511,7 @@
   if(S.vaxDate===undefined) S.vaxDate='2026-11-15';
   if(!S.times) S.times={m1:'08:30',m2:'12:30',m3:'19:00',m4:'23:00',m5:'15:00',m6:'21:00'};
   if(S.wet2Id===undefined) S.wet2Id='';
+  if(S.wetDaily===undefined) S.wetDaily=40;
   if(!S.fdList){
     S.fdList=[];
     if(S.fdId) S.fdList.push({id:S.fdId,n:Number(S.fdN)||0,t:(S.times&&S.times.m5)||'15:00'});
@@ -700,11 +706,11 @@
     if(S.wet2Id){ var t2=foodById(S.wet2Id); if(t2 && t2.t==='wet' && t2.id!==wf.id) wf2=t2; }
     var wetG=0;
     if(wetOn()){
-      var target=rest*pct/100/((Number(wf.k)||100)/100);
-      var wd=wetDays();
-      // 有过软便史，分三档爬：20 g ×4 天 → 30 g ×3 天 → 目标量
-      var stepCap = wd<4 ? 20 : (wd<7 ? 30 : 999);
-      wetG = Math.min(stepCap, Math.round(target/5)*5);
+      var wdRaw=Number(S.wetDaily);
+      wetG = isNaN(wdRaw) ? 40 : Math.max(0, Math.min(300, wdRaw));
+      // 上限保护：湿粮热量不该超过总量的 40%
+      var cap=rest*0.40/((Number(wf.k)||100)/100);
+      if(wetG>cap) wetG=Math.round(cap/5)*5;
     }
     var wetG1=wetG, wetG2=0;
     if(wf2 && wetG>0){
@@ -1415,9 +1421,14 @@
       '本周龄参考 '+(rw0*0.85).toFixed(2)+'–'+(rw0*1.15).toFixed(2)+' kg，超过就按上限算';
     document.getElementById('inAdult').value = adultTarget().toFixed(1);
 
-    var pct=(S.wetPct==null)?autoWet(weeksOf()):S.wetPct;
-    document.getElementById('inWetPct').value=pct;
-    document.getElementById('wetPctText').textContent=pct+'%';
+    var wdEl=document.getElementById('inWetDaily');
+    if(wdEl){
+      var wdV=(S.wetDaily==null?40:Number(S.wetDaily));
+      wdEl.value=wdV;
+      var wdK=Math.round(wdV*((Number(WF().k)||100)/100));
+      var wdH=document.getElementById('wetDailyHint');
+      if(wdH) wdH.innerHTML = wetOn() ? (wdK+' kcal') : '未启用';
+    }
 
     document.getElementById('inBirth').onchange=function(){ S.birth=this.value||D.birth; saveS(); render(); bindSettings(); };
     document.getElementById('inVax').onchange=function(){ S.vaxDate=this.value||''; saveS(); render(); };
@@ -1468,17 +1479,11 @@
     aIn.onkeydown=function(e){ if(e.key==='Enter'){ this.blur(); } };
     document.getElementById('aMinus').onclick=function(){ setAdult(adultTarget()-0.1); };
     document.getElementById('aPlus').onclick=function(){ setAdult(adultTarget()+0.1); };
-    document.getElementById('inWetPct').oninput=function(){
-      S.wetPct=Number(this.value); saveS();
-      document.getElementById('wetPctText').textContent=this.value+'%';
-      render();
-    };
-    document.getElementById('btnAuto').onclick=function(){
-      S.wetPct=null; saveS();
-      var p=autoWet(weeksOf());
-      document.getElementById('inWetPct').value=p;
-      document.getElementById('wetPctText').textContent=p+'%';
-      render();
+    var wdIn=document.getElementById('inWetDaily');
+    if(wdIn) wdIn.onchange=function(){
+      var v=Number(this.value);
+      if(isNaN(v)||v<0) v=0; if(v>300) v=300;
+      S.wetDaily=Math.round(v*10)/10; saveS(); render();
     };
 
     var sd=document.getElementById('selDry'), sw=document.getElementById('selWet');
