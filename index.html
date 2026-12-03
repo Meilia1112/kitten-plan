@@ -184,8 +184,8 @@
   .food .l4 .lbl{font-size:11px;color:var(--sub);margin-bottom:4px}
   .stklist{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
   .stk{display:flex;align-items:center;gap:3px}
-  .stk .sd{width:108px;font-size:11px;padding:4px 3px;border:1px solid var(--line);border-radius:7px;
-    background:#fff;color:var(--ink);font-family:inherit}
+  .stk .sdt{width:42px;flex:0 0 42px;font-size:11px;color:var(--sub);text-align:right;
+    font-variant-numeric:tabular-nums}
   .stk .sg,.stk .sn{width:44px!important;font-size:12px!important;padding:4px 3px!important}
   .stk .u{font-size:10.5px;color:var(--sub)}
   .stk .sx{border:0;background:transparent;color:#cfcdc4;font-size:14px;line-height:1;padding:2px 4px;cursor:pointer}
@@ -425,7 +425,7 @@
       <h2><span>食物库</span><em id="foodCount">0 项</em></h2>
       <div id="foodList"></div>
       <button class="btn" type="button" id="btnAddFood">＋ 添加食物</button>
-      <p class="note">热量填包装背面的 kcal/100 g：干粮 380–420，主食罐 90–110，浓汤罐 40–60，冻干 350–400。<br>冻干按克记录，不用设每颗多重——喂之前称一下倒进碗里的克数就行。<br>「到期」填包装上的保质期至。「开封」只填<strong>正在吃的那一件</strong>——每袋每罐的开封日不一样，吃完开新的一件时把日期改过来；右边格子填开封后可用天数（膨化粮 30、烘焙 21、冻干 14、罐头 2）。<br>「入库」填单个克数 × 件数（85 g × 6 件），总数自动算。填完当作今天清点，从明天起按每天配比自动扣；只有打开过并留下记录的日子才扣。</p>
+      <p class="note">热量填包装背面的 kcal/100 g：干粮 380–420，主食罐 90–110，浓汤罐 40–60，冻干 350–400。<br>冻干按克记录，不用设每颗多重——喂之前称一下倒进碗里的克数就行。<br>「到期」填包装上的保质期至。「开封」只填<strong>正在吃的那一件</strong>——每袋每罐的开封日不一样，吃完开新的一件时把日期改过来；右边格子填开封后可用天数（膨化粮 30、烘焙 21、冻干 14、罐头 2）。<br>「入库」点「＋ 加一次入库」加一条，日期自动记当天；填单件克数和件数（85 g × 6 件），总数自动累计。买了新的就再加一条，消耗从最早那条开始往下扣。</p>
     </div>
 
     <div class="card">
@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03f</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03g</span></p>
     </div>
   </section>
 
@@ -1358,8 +1358,10 @@
     var arr=f.stocks||[];
     var h='';
     arr.forEach(function(x,i){
+      var ds='—';
+      if(x.d){ var pp=String(x.d).split('-'); ds=(+pp[1])+'/'+(+pp[2]); }
       h+='<div class="stk" data-i="'+i+'">'+
-        '<input class="sd" type="date" value="'+(x.d||'')+'">'+
+        '<div class="sdt">'+ds+'</div>'+
         '<input class="sg" type="number" min="0" step="5" placeholder="g" value="'+(Number(x.unitG)>0?x.unitG:'')+'">'+
         '<span class="u">g×</span>'+
         '<input class="sn" type="number" min="0" step="1" placeholder="件" value="'+(Number(x.units)>0?x.units:'')+'">'+
@@ -1440,10 +1442,9 @@
       };
       Array.prototype.forEach.call(row.querySelectorAll('.stk'),function(st){
         var si=Number(st.getAttribute('data-i'));
-        var sd=st.querySelector('.sd'), sg=st.querySelector('.sg'),
+        var sg=st.querySelector('.sg'),
             sn=st.querySelector('.sn'), sx=st.querySelector('.sx');
         if(!f.stocks[si]) return;
-        if(sd) sd.onchange=function(){ f.stocks[si].d=this.value; saveS(); render(); };
         if(sg) sg.onchange=function(){ var v=Number(this.value); f.stocks[si].unitG=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
         if(sn) sn.onchange=function(){ var v=Number(this.value); f.stocks[si].units=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
         if(sx) sx.onclick=function(){ f.stocks.splice(si,1); saveS(); renderFoods(); render(); };
