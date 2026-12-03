@@ -431,7 +431,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-01g</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03</span></p>
     </div>
   </section>
 
@@ -831,8 +831,8 @@
       r.hasEx=true;
     });
     r.kcal=Math.round(r.kcal);
-    r.dry=Math.round(r.dry*10)/10; r.wet=Math.round(r.wet*10)/10;
-    r.fdG=Math.round(r.fdG*10)/10;
+    r.dry=Math.round(r.dry*100)/100; r.wet=Math.round(r.wet*100)/100;
+    r.fdG=Math.round(r.fdG*100)/100;
     return r;
   }
   function weekKey(){
@@ -1007,7 +1007,7 @@
       if(bl>0 && bl>=c.dryG){
         bh.innerHTML='<span style="color:var(--amber)">碗里还有 '+bl+' g，够今天吃的，先别添</span>';
       }else if(bl>0){
-        bh.innerHTML='今天添 <b>'+(c.dryG-bl)+'</b> g<br><span style="color:var(--sub);font-size:11px">按需要 '+c.dryG+' g</span>';
+        bh.innerHTML='今天添 <b>'+Math.round((c.dryG-bl)*10)/10+'</b> g<br><span style="color:var(--sub);font-size:11px">需要 '+c.dryG+' － 碗里 '+bl+'</span>';
       }else{
         bh.innerHTML='<span style="color:var(--sub)">没剩就按计划全添</span>';
       }
@@ -1136,7 +1136,8 @@
 
     var pn=document.getElementById('planLine');
     if(pn){
-      var bits=['干粮 '+at.dry+' / 计划 '+c.dryG+' g'];
+      var bowlN=Number(e.bowl)||0;
+      var bits=['干粮 添 '+at.dry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+c.dryG+' g'];
       if(c.wetG>0) bits.push('罐头 '+at.wet+' / '+c.wetG+' g');
       if(c.fdG+(c.ckG||0)>0){
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
@@ -1392,7 +1393,7 @@
         else{
           var v=Number(raw);
           if(isNaN(v)||v<0) v=0;
-          e.act[mid][key]=Math.round(v*10)/10;
+          e.act[mid][key]=Math.round(v*100)/100;
         }
         if(Object.keys(e.act[mid]).length===0) delete e.act[mid];
         saveH();
@@ -1511,7 +1512,7 @@
     if(biel) biel.onchange=function(){
       var e=entry(true), v=String(this.value).trim();
       if(v===''){ delete e.bowl; }
-      else { e.bowl=Math.round(Math.max(0,Number(v)||0)*10)/10; }
+      else { e.bowl=Math.round(Math.max(0,Number(v)||0)*100)/100; }
       saveH(); render();
     };
     var fda=document.getElementById('fdAdd');
