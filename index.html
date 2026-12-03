@@ -436,7 +436,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03d</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03e</span></p>
     </div>
   </section>
 
@@ -553,6 +553,8 @@
   function today(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
   var EDIT=null; // 非空表示正在补填某一天
   function curDay(){ return EDIT || today(); }
+  function dayStr(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function minEditDay(){ var d=new Date(); d.setDate(d.getDate()-3); return dayStr(d); }
   function parseD(s){ var d=new Date(s+'T00:00:00'); return isNaN(d)?null:d; }
   function daysSince(s){
     var d=parseD(s); if(!d) return null;
@@ -758,6 +760,19 @@
       {id:'m3',time:T('m3'),name:'晚餐',dry:arr[2],wet:w1,wet2:w2,fd:0,wf2:c.wf2,desc:wetDesc},
       {id:'m4',time:T('m4'),name:'睡前',dry:arr[3],wet:0,fd:0,desc:'干粮留 5 g 在碗里过夜'}
     ];
+    // 历史上记过的冻干，就算现在从库里删了，也要照原样显示出来
+    if(!isToday && e && e.act){
+      Object.keys(e.act).forEach(function(k){
+        if(!/^f\d+$/.test(k)) return;
+        var it=e.act[k];
+        if(!it || !(Number(it.g)>0)) return;
+        var dup=(c.fdRows||[]).some(function(r){ return r.key===k; });
+        if(dup) return;
+        var nm=it.n||'冻干';
+        list.push({id:k, time:(S.times&&S.times[k])?S.times[k]:'15:00', name:'冻干',
+          dry:0, wet:0, fd:Number(it.g), food:{n:nm,k:it.k||390}, desc:nm+' '+it.g+' g'});
+      });
+    }
     // 额外加餐也排进时间线，克数在那一行填
     Object.keys((e&&e.act)||{}).forEach(function(k){
       if(!/^x\d+$/.test(k)) return;
@@ -829,7 +844,10 @@
           var ov=actNum(e,m.id,'fd');
           if(ov!=null) v=ov*(Number(m.pieceG)||1.5);
         }
-        if(v!=null){ r.fdG+=v; r.kcal+=v*((Number(m.food?m.food.k:390))/100); any=true; }
+        if(v!=null){
+          var ak=(e.act[m.id]&&e.act[m.id].k)?Number(e.act[m.id].k):Number(m.food?m.food.k:390);
+          r.fdG+=v; r.kcal+=v*(ak/100); any=true;
+        }
       }
       if(any) r.filled++;
     });
@@ -839,10 +857,11 @@
       var it=e.act[k];
       if(!it || !it.id) return;
       var f=foodById(it.id);
-      if(!f) return;
+      var fk=it.k?Number(it.k):(f?Number(f.k):0);
+      if(!fk) return;
       var g=Number(it.g)||0;
       if(g<=0) return;
-      r.kcal += g*((Number(f.k)||100)/100);
+      r.kcal += g*(fk/100);
       r.exG=(r.exG||0)+g;
       r.hasEx=true;
     });
@@ -1127,7 +1146,7 @@
         if(v===''){ var ov=actVal(e,m.id,'fdG'); if(ov!=='') v=ov; }
         if(v===''){ var ov2=actVal(e,m.id,'fd'); if(ov2!=='') v=Math.round(Number(ov2)*(Number(m.pieceG)||1.5)*10)/10; }
         var nm=(m.food&&m.food.n)?(/洁齿/.test(m.food.n)?'洁齿':'冻干'):'冻干';
-        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.1" data-m="'+m.id+'" data-k="g" data-fid="'+(m.food?m.food.id:'')+'" data-n="'+(m.food?m.food.n:'')+'" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.1" data-m="'+m.id+'" data-k="g" data-fid="'+(m.food?m.food.id:'')+'" data-n="'+(m.food?m.food.n:'')+'" data-kcal="'+(m.food?m.food.k:'')+'" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
       }
       html+='<div class="meal'+(i===idx?' now':'')+'">'+
         '<div class="time"><input type="time" class="tm" data-m="'+m.id+'" value="'+m.time+'"></div>'+
@@ -1156,17 +1175,21 @@
     var at=actualTotals(e,c,total);
     document.getElementById('doneText').textContent=at.filled+' / '+total.length+' 餐已记';
 
-    var diff=c.actual-at.kcal;
-    var tcol = at.kcal>c.actual ? 'var(--red)' : 'var(--green)';
-    document.getElementById('totalText').innerHTML = (at.filled||at.hasEx)
-      ? ('<span style="color:'+tcol+'">'+at.kcal+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
+    var kcalShown = isT ? at.kcal : (Number(e.kcal)>0?Number(e.kcal):at.kcal);
+    var diff=c.actual-kcalShown;
+    var tcol = kcalShown>c.actual ? 'var(--red)' : 'var(--green)';
+    var anyRec = isT ? (at.filled||at.hasEx) : (Number(e.kcal)>0||at.filled||at.hasEx);
+    document.getElementById('totalText').innerHTML = anyRec
+      ? ('<span style="color:'+tcol+'">'+kcalShown+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
       : ('<small>上限 '+c.actual+' kcal</small>');
 
     var pn=document.getElementById('planLine');
     if(pn){
       var bowlN=Number(e.bowl)||0;
-      var bits=['干粮 添 '+at.dry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+c.dryG+' g'];
-      if(c.wetG>0) bits.push('罐头 '+at.wet+' / '+c.wetG+' g');
+      var dDry=isT?at.dry:(Number(e.dry)||at.dry);
+      var dWet=isT?at.wet:(Number(e.wet)||at.wet);
+      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+(isT?c.dryG:(Number(e.dry)||c.dryG))+' g'];
+      if(c.wetG>0) bits.push('罐头 '+dWet+' / '+(isT?c.wetG:(Number(e.wet)||c.wetG))+' g');
       if(c.fdG+(c.ckG||0)>0){
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
         bits.push('冻干 '+at.fdG+' / '+planFd+' g');
@@ -1253,6 +1276,7 @@
         row.style.cursor='pointer';
         row.onclick=function(){
           var d=this.getAttribute('data-d');
+          if(d<minEditDay()){ alert('只能补最近三天'); return; }
           EDIT=(d===today())?null:d;
           var nb=document.querySelector('nav button[data-tab="today"]');
           if(nb) nb.click();
@@ -1423,8 +1447,10 @@
           if(isNaN(v)||v<0) v=0;
           var fid=this.getAttribute('data-fid');
           var fnm=this.getAttribute('data-n');
+          var fkc=this.getAttribute('data-kcal');
           if(fid) e.act[mid].id=fid;   // 记下是哪款，库存才扣得掉
           if(fnm) e.act[mid].n=fnm;    // 名字也记下，以后改了选品也不影响历史
+          if(fkc) e.act[mid].k=Number(fkc);  // 热量也存，食物删了历史也照算
           e.act[mid][key]=Math.round(v*100)/100;
         }
         if(Object.keys(e.act[mid]).length===0) delete e.act[mid];
@@ -1528,9 +1554,10 @@
     function shiftDay(n){
       var cur=parseD(curDay());
       cur.setDate(cur.getDate()+n);
-      var nd=cur.getFullYear()+'-'+pad(cur.getMonth()+1)+'-'+pad(cur.getDate());
+      var nd=dayStr(cur);
       var t=today();
       if(nd>t) nd=t;
+      if(nd<minEditDay()){ alert('只能补最近三天'); return; }
       EDIT=(nd===t)?null:nd;
       render();
     }
