@@ -180,6 +180,17 @@
   .food .l3 label{font-size:11px;color:var(--sub);white-space:nowrap}
   .food .l3 input[type=date]{width:0;flex:1 1 96px;min-width:96px;padding:5px 6px;font-size:12px;text-align:left;border-radius:7px}
   .food .l3 input[type=number]{width:48px;padding:5px 6px;font-size:12px;text-align:center;border-radius:7px}
+  .food .l4.blk{display:block}
+  .food .l4 .lbl{font-size:11px;color:var(--sub);margin-bottom:4px}
+  .stklist{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+  .stk{display:flex;align-items:center;gap:3px}
+  .stk .sd{width:108px;font-size:11px;padding:4px 3px;border:1px solid var(--line);border-radius:7px;
+    background:#fff;color:var(--ink);font-family:inherit}
+  .stk .sg,.stk .sn{width:44px!important;font-size:12px!important;padding:4px 3px!important}
+  .stk .u{font-size:10.5px;color:var(--sub)}
+  .stk .sx{border:0;background:transparent;color:#cfcdc4;font-size:14px;line-height:1;padding:2px 4px;cursor:pointer}
+  .stk .sx:active{color:var(--red)}
+  .stklist .addrow{margin-top:2px;font-size:11.5px}
   .food .l4{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
   .food .l4 label{font-size:11px;color:var(--sub);white-space:nowrap}
   .food .l4 input{width:58px;padding:5px 6px;font-size:12px;text-align:right;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font-family:inherit}
@@ -436,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03e</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03f</span></p>
     </div>
   </section>
 
@@ -528,6 +539,14 @@
     }
   });
   if(!S.exList) S.exList=[];
+  // 入库改成可多次记录
+  S.foods.forEach(function(f){
+    if(!f.stocks) f.stocks=[];
+    if(!f.stocks.length && (Number(f.unitG)>0 && Number(f.units)>0)){
+      f.stocks.push({d:f.stockFrom||today(), unitG:Number(f.unitG), units:Number(f.units)});
+    }
+    delete f.unitG; delete f.units; delete f.stockFrom; delete f.stock;
+  });
   S.foods.forEach(function(f){
     if(f.kind) return;
     if(f.t==='dry') f.kind='main';
@@ -591,11 +610,15 @@
   }
 
   function foodLeft(f){
-    var unitG=Number(f.unitG)||0, units=Number(f.units)||0;
-    var total=unitG*units;
-    if(total<=0) total=Number(f.stock)||0;
+    var stocks=(f.stocks||[]).filter(function(x){ return (Number(x.unitG)||0)*(Number(x.units)||0)>0; });
+    if(!stocks.length) return null;
+    var total=0, from='', unitG=0;
+    stocks.forEach(function(x){
+      total+=(Number(x.unitG)||0)*(Number(x.units)||0);
+      if(x.d && (!from || x.d<from)) from=x.d;
+      if(!unitG) unitG=Number(x.unitG)||0;
+    });
     if(total<=0) return null;
-    var from=f.stockFrom||'';
     var used=0, days=0;
     Object.keys(H).forEach(function(k){
       if(from && k<=from) return;
@@ -1331,6 +1354,22 @@
     list.innerHTML=html;
   }
 
+  function stockRows(f){
+    var arr=f.stocks||[];
+    var h='';
+    arr.forEach(function(x,i){
+      h+='<div class="stk" data-i="'+i+'">'+
+        '<input class="sd" type="date" value="'+(x.d||'')+'">'+
+        '<input class="sg" type="number" min="0" step="5" placeholder="g" value="'+(Number(x.unitG)>0?x.unitG:'')+'">'+
+        '<span class="u">g×</span>'+
+        '<input class="sn" type="number" min="0" step="1" placeholder="件" value="'+(Number(x.units)>0?x.units:'')+'">'+
+        '<button class="sx" type="button" aria-label="删除">×</button>'+
+      '</div>';
+    });
+    h+='<button type="button" class="addrow sAdd">＋ 加一次入库</button>';
+    return h;
+  }
+
   function renderFoods(){
     var box=document.getElementById('foodList');
     var html='';
@@ -1354,9 +1393,8 @@
         '<input class="life" type="number" min="0" max="180" step="1" placeholder="天" value="'+(Number(f.life)>0?f.life:'')+'">'+
         (st.txt?'<span class="st '+st.cls+'">'+st.txt+'</span>':'')+
         '</div>'+
-        '<div class="l4"><label>入库</label>'+
-        '<input class="ug" type="number" min="0" step="5" placeholder="g" value="'+(Number(f.unitG)>0?f.unitG:'')+'"><span class="u">g ×</span>'+
-        '<input class="un" type="number" min="0" step="1" placeholder="件" value="'+(Number(f.units)>0?f.units:'')+'"><span class="u">件</span>'+
+        '<div class="l4 blk"><div class="lbl">入库</div>'+
+        '<div class="stklist">'+stockRows(f)+'</div>'+
         (lf?'<span class="lf'+((lf.days!=null&&lf.days<=3)?' low':'')+'">剩 '+lf.left+' g'+(lf.unitLeft!=null?' · '+lf.unitLeft.toFixed(1)+' 件':'')+(lf.days!=null?' · 约 '+lf.days+' 天':'')+'</span>':'')+
         '</div>'+
       '</div>';
@@ -1400,19 +1438,22 @@
         f.life=(isNaN(v)||v<0)?0:Math.min(180,Math.round(v));
         saveS(); render(); renderFoods();
       };
-      row.querySelector('.ug').onchange=function(){
-        var v=Number(this.value);
-        if(isNaN(v)||v<0) v=0;
-        f.unitG=Math.round(v);
-        f.stockFrom=today();
-        saveS(); render(); renderFoods();
-      };
-      row.querySelector('.un').onchange=function(){
-        var v=Number(this.value);
-        if(isNaN(v)||v<0) v=0;
-        f.units=Math.round(v);
-        f.stockFrom=today();
-        saveS(); render(); renderFoods();
+      Array.prototype.forEach.call(row.querySelectorAll('.stk'),function(st){
+        var si=Number(st.getAttribute('data-i'));
+        var sd=st.querySelector('.sd'), sg=st.querySelector('.sg'),
+            sn=st.querySelector('.sn'), sx=st.querySelector('.sx');
+        if(!f.stocks[si]) return;
+        if(sd) sd.onchange=function(){ f.stocks[si].d=this.value; saveS(); render(); };
+        if(sg) sg.onchange=function(){ var v=Number(this.value); f.stocks[si].unitG=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
+        if(sn) sn.onchange=function(){ var v=Number(this.value); f.stocks[si].units=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
+        if(sx) sx.onclick=function(){ f.stocks.splice(si,1); saveS(); renderFoods(); render(); };
+      });
+      var sAd=row.querySelector('.sAdd');
+      if(sAd) sAd.onclick=function(){
+        f.stocks=f.stocks||[];
+        var last=f.stocks[f.stocks.length-1];
+        f.stocks.push({d:today(), unitG:last?last.unitG:'', units:1});
+        saveS(); renderFoods(); render();
       };
       row.querySelector('.del').onclick=function(){
         if(S.foods.length<=1){ alert('至少留一项'); return; }
