@@ -436,7 +436,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03b</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03c</span></p>
     </div>
   </section>
 
@@ -788,6 +788,12 @@
     var a=H[k].act;
     if(a.m5 && !a.f0){ a.f0=a.m5; delete a.m5; }
     if(a.m6 && !a.f1){ a.f1=a.m6; delete a.m6; }
+    // 老记录没存食物 id，按当前列表位置补上，库存才扣得掉
+    Object.keys(a).forEach(function(kk){
+      if(!/^f\d+$/.test(kk) || !a[kk] || a[kk].id) return;
+      var it=(S.fdList||[])[Number(kk.slice(1))];
+      if(it && it.id) a[kk].id=it.id;
+    });
     return H[k];
   }
   // 实际吃了多少：读记录，空字符串表示还没填
@@ -853,6 +859,8 @@
     S.foods.forEach(function(f){
       var st=foodStatus(f);
       var mark = st.cls==='bad' ? '（已过期）' : (st.cls==='warn' ? '（'+st.txt+'）' : '');
+      var lf=foodLeft(f);
+      if(lf && lf.left<=0) mark+='（已用完）';
       var o='<option value="'+f.id+'">'+f.n+' · '+f.k+(mark?mark:'')+'</option>';
       if(f.t==='dry') dOpt+=o;
       else if(f.t==='wet' && f.kind!=='treat') wOpt+=o;
@@ -911,6 +919,8 @@
         if(f.t!=='fd') return;
         var st=foodStatus(f);
         var mk=st.cls==='bad'?'（已过期）':'';
+        var lf=foodLeft(f);
+        if(lf && lf.left<=0) mk+='（已用完）';
         o2+='<option value="'+f.id+'"'+(f.id===x.id?' selected':'')+'>'+f.n+mk+'</option>';
       });
       var sug='';
@@ -947,7 +957,9 @@
       var o2='<option value="">选零食</option>';
       S.foods.forEach(function(f){
         if(f.t!=='wet' || f.kind!=='treat') return;
-        o2+='<option value="'+f.id+'"'+(f.id===it.id?' selected':'')+'>'+f.n+' · '+f.k+'</option>';
+        var lf=foodLeft(f);
+        var mk=(lf && lf.left<=0)?'（已用完）':'';
+        o2+='<option value="'+f.id+'"'+(f.id===it.id?' selected':'')+'>'+f.n+' · '+f.k+mk+'</option>';
       });
       var amt=Number(it.g)>0?(it.g+' g'):'—';
       html+='<div class="pick" data-k="'+k+'">'+
@@ -1024,6 +1036,10 @@
     var warns=[];
     if(foodStatus(c.df).cls==='bad') warns.push('干粮「'+c.df.n+'」已过保质期');
     if(c.wetG>0 && foodStatus(c.wf).cls==='bad') warns.push('湿粮「'+c.wf.n+'」已过保质期');
+    S.foods.forEach(function(f){
+      var lf=foodLeft(f);
+      if(lf && lf.left<=0) warns.push('「'+f.n+'」库存见底');
+    });
     (c.fdRows||[]).forEach(function(r){
       if(foodStatus(r.food).cls==='bad') warns.push('冻干「'+r.food.n+'」已过保质期');
     });
@@ -1105,7 +1121,7 @@
         if(v===''){ var ov=actVal(e,m.id,'fdG'); if(ov!=='') v=ov; }
         if(v===''){ var ov2=actVal(e,m.id,'fd'); if(ov2!=='') v=Math.round(Number(ov2)*(Number(m.pieceG)||1.5)*10)/10; }
         var nm=(m.food&&m.food.n)?(/洁齿/.test(m.food.n)?'洁齿':'冻干'):'冻干';
-        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.1" data-m="'+m.id+'" data-k="g" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>'+nm+' <input type="number" inputmode="decimal" min="0" max="60" step="0.1" data-m="'+m.id+'" data-k="g" data-fid="'+(m.food?m.food.id:'')+'" placeholder="'+m.fd+'" value="'+v+'"><span class="u">g</span></label>';
       }
       html+='<div class="meal'+(i===idx?' now':'')+'">'+
         '<div class="time"><input type="time" class="tm" data-m="'+m.id+'" value="'+m.time+'"></div>'+
@@ -1399,6 +1415,8 @@
         else{
           var v=Number(raw);
           if(isNaN(v)||v<0) v=0;
+          var fid=this.getAttribute('data-fid');
+          if(fid) e.act[mid].id=fid;   // 记下是哪款，库存才扣得掉
           e.act[mid][key]=Math.round(v*100)/100;
         }
         if(Object.keys(e.act[mid]).length===0) delete e.act[mid];
