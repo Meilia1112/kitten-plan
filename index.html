@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-03g</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04</span></p>
     </div>
   </section>
 
@@ -1478,6 +1478,23 @@
       };
     });
     Array.prototype.forEach.call(document.querySelectorAll('.ins input'),function(inp){
+      // 输入过程中就落盘：手机上填完不点别处时 change 不触发，会丢数据
+      inp.oninput=function(){
+        var e=entry(true);
+        var mid=this.getAttribute('data-m'), key=this.getAttribute('data-k');
+        var raw=String(this.value).trim();
+        if(!e.act[mid]) e.act[mid]={};
+        if(raw===''){ delete e.act[mid][key]; }
+        else{
+          var v=Number(raw); if(isNaN(v)||v<0) v=0;
+          var fid=this.getAttribute('data-fid'), fnm=this.getAttribute('data-n'), fkc=this.getAttribute('data-kcal');
+          if(fid) e.act[mid].id=fid;
+          if(fnm) e.act[mid].n=fnm;
+          if(fkc) e.act[mid].k=Number(fkc);
+          e.act[mid][key]=Math.round(v*100)/100;
+        }
+        saveH();
+      };
       inp.onchange=function(){
         var e=entry(true);
         var mid=this.getAttribute('data-m'), key=this.getAttribute('data-k');
@@ -1594,6 +1611,7 @@
       S.wet2Id=v; saveS(); render();
     };
     function shiftDay(n){
+      try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
       var cur=parseD(curDay());
       cur.setDate(cur.getDate()+n);
       var nd=dayStr(cur);
@@ -1609,12 +1627,20 @@
     if(dt) dt.onclick=function(){ EDIT=null; render(); };
 
     var biel=document.getElementById('inBowl');
-    if(biel) biel.onchange=function(){
-      var e=entry(true), v=String(this.value).trim();
-      if(v===''){ delete e.bowl; }
-      else { e.bowl=Math.round(Math.max(0,Number(v)||0)*100)/100; }
-      saveH(); render();
-    };
+    if(biel){
+      biel.oninput=function(){
+        var e=entry(true), v=String(this.value).trim();
+        if(v===''){ delete e.bowl; }
+        else { e.bowl=Math.round(Math.max(0,Number(v)||0)*100)/100; }
+        saveH();
+      };
+      biel.onchange=function(){
+        var e=entry(true), v=String(this.value).trim();
+        if(v===''){ delete e.bowl; }
+        else { e.bowl=Math.round(Math.max(0,Number(v)||0)*100)/100; }
+        saveH(); render();
+      };
+    }
     var fda=document.getElementById('fdAdd');
     if(fda) fda.onclick=function(){
       var used={};
