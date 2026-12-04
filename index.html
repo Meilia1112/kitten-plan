@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04d</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04e</span></p>
     </div>
   </section>
 
@@ -621,20 +621,25 @@
     if(total<=0) return null;
     var used=0, days=0;
     Object.keys(H).forEach(function(k){
-      if(from && k<=from) return;
+      if(from && k<from) return;
       var v=H[k]||{};
       var amt=0;
-      if(v.did===f.id) amt+=Number(v.dry)||0;
-      if(v.wid===f.id) amt+=Number(v.wet)||0;
-      // 冻干与额外加餐按条目里的食物 id 扣
+      // 优先按每条记录自己带的食物 id 扣
       var actKeys=Object.keys(v.act||{});
+      var hitId=false, hitOld=false;
       actKeys.forEach(function(k){
         var it=v.act[k];
-        if(it && it.id && it.id===f.id && Number(it.g)>0) amt+=Number(it.g);
+        if(!it || !it.id || it.id!==f.id) return;
+        hitId=true;
+        if(Number(it.g)>0) amt+=Number(it.g);
+        if(Number(it.dry)>0) amt+=Number(it.dry);
+        if(Number(it.wet)>0) amt+=Number(it.wet);
+        if(Number(it.wet2)>0) amt+=Number(it.wet2);
       });
-      // 老记录没有条目 id，退回原来的字段
-      var hasRow=actKeys.some(function(k){ return /^[fx]\d+$/.test(k); });
-      if(!hasRow){
+      // 老记录没有 id，退回当天汇总字段
+      if(!hitId){
+        if(v.did===f.id){ amt+=Number(v.dry)||0; hitOld=true; }
+        if(v.wid===f.id){ amt+=Number(v.wet)||0; hitOld=true; }
         if(v.fid===f.id) amt+=Number(v.fd)||0;
         if(v.cid===f.id) amt+=Number(v.ck)||0;
       }
@@ -1182,15 +1187,15 @@
       var ins='', v;
       if(m.wet>0){
         v=actVal(e,m.id,'wet');
-        ins+='<label>罐头① <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet" placeholder="'+m.wet+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>罐头① <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet" data-fid="'+c.wf.id+'" placeholder="'+m.wet+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.wet2>0){
         v=actVal(e,m.id,'wet2');
-        ins+='<label>罐头② <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet2" placeholder="'+m.wet2+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>罐头② <input type="number" inputmode="decimal" min="0" max="400" step="0.1" data-m="'+m.id+'" data-k="wet2" data-fid="'+(c.wf2?c.wf2.id:c.wf.id)+'" placeholder="'+m.wet2+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.dry>0){
         v=actVal(e,m.id,'dry');
-        ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="0.1" data-m="'+m.id+'" data-k="dry" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
+        ins+='<label>干粮 <input type="number" inputmode="decimal" min="0" max="200" step="0.1" data-m="'+m.id+'" data-k="dry" data-fid="'+c.df.id+'" placeholder="'+m.dry+'" value="'+v+'"><span class="u">g</span></label>';
       }
       if(m.ex){
         v=actVal(e,m.id,'g');
@@ -1449,8 +1454,8 @@
         var sg=st.querySelector('.sg'),
             sn=st.querySelector('.sn'), sx=st.querySelector('.sx');
         if(!f.stocks[si]) return;
-        if(sg) sg.onchange=function(){ var v=Number(this.value); f.stocks[si].unitG=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
-        if(sn) sn.onchange=function(){ var v=Number(this.value); f.stocks[si].units=(isNaN(v)||v<0)?0:Math.round(v); saveS(); render(); };
+        if(sg) sg.onchange=function(){ var v=Number(this.value); f.stocks[si].unitG=(isNaN(v)||v<0)?0:Math.round(v); saveS(); renderFoods(); render(); };
+        if(sn) sn.onchange=function(){ var v=Number(this.value); f.stocks[si].units=(isNaN(v)||v<0)?0:Math.round(v); saveS(); renderFoods(); render(); };
         if(sx) sx.onclick=function(){ f.stocks.splice(si,1); saveS(); renderFoods(); render(); };
       });
       var sAd=row.querySelector('.sAdd');
