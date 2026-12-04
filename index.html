@@ -313,7 +313,7 @@
       <h2><span><span id="dayHead">今天</span> · <span id="todayText"></span></span><em id="doneText"></em></h2>
       <div id="mealList"></div>
       <div class="total">
-        <span id="totalLabel">今天已吃</span>
+        <span id="totalLabel">今天添了</span>
         <b id="totalText">—</b>
       </div>
       <p class="note" id="planLine" style="margin-top:5px">—</p>
@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04e</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04g</span></p>
     </div>
   </section>
 
@@ -956,10 +956,12 @@
 
   function paintTotals(at,c,e,isT,total){
     var tl=document.getElementById('totalLabel');
-    if(tl) tl.textContent = isT ? '今天已吃' : '这天已吃';
+    if(tl) tl.textContent = isT ? '今天添了' : '这天添了';
     // 一律用当天记录重算出来的值，避免历史天读到过期的 e.kcal
     var kcalShown = at.kcal;
-    var diff=c.actual-kcalShown;
+    var bwl=Number(e.bowl)||0;
+    var bwlK=bwl>0?Math.round(bwl*((Number(c.df.k)||400)/100)):0;
+    var diff=c.actual-(kcalShown+bwlK);   // 碗里剩的也算进已摄入，否则「还可吃」会虚高
     var tcol = kcalShown>c.actual ? 'var(--red)' : 'var(--green)';
     var anyRec = (at.filled||at.hasEx);
     document.getElementById('totalText').innerHTML = anyRec
@@ -969,7 +971,10 @@
     if(pn){
       var bowlN=Number(e.bowl)||0;
       var dDry=at.dry, dWet=at.wet;
-      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+(isT?(' / 计划 '+c.dryG+' g'):' g')];
+      var bowlK=bowlN>0?Math.round(bowlN*((Number(c.df.k)||400)/100)):0;
+      var bits=['干粮 添 '+dDry+' g'];
+      if(bowlN>0) bits.push('碗里还有 '+bowlN+' g ≈ '+bowlK+' kcal');
+      if(isT) bits.push('计划 '+c.dryG+' g');
       if(c.wetG>0) bits.push('罐头 '+dWet+(isT?(' / '+c.wetG+' g'):' g'));
       if(c.fdG+(c.ckG||0)>0){
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
@@ -1661,6 +1666,13 @@
         if(v===''){ delete e.bowl; }
         else { e.bowl=Math.round(Math.max(0,Number(v)||0)*100)/100; }
         saveH();
+        // 剩粮也要边填边刷新合计
+        try{
+          var c4=compute();
+          var mm4=split(c4,e,false).filter(function(x){return !x.skip;});
+          var at4=actualTotals(e,c4,mm4);
+          paintTotals(at4,c4,e,curDay()===today(),mm4);
+        }catch(err){}
       };
       biel.onchange=function(){
         var e=entry(true), v=String(this.value).trim();
