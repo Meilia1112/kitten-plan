@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04g</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04h</span></p>
     </div>
   </section>
 
@@ -971,10 +971,15 @@
     if(pn){
       var bowlN=Number(e.bowl)||0;
       var dDry=at.dry, dWet=at.wet;
-      var bowlK=bowlN>0?Math.round(bowlN*((Number(c.df.k)||400)/100)):0;
-      var bits=['干粮 添 '+dDry+' g'];
-      if(bowlN>0) bits.push('碗里还有 '+bowlN+' g ≈ '+bowlK+' kcal');
-      if(isT) bits.push('计划 '+c.dryG+' g');
+      var dfk=(Number(c.df.k)||400)/100;
+      var inBowl=Math.round((dDry+bowlN)*10)/10;          // 碗里总共多少（今天添的 + 早上剩的）
+      var bowlK=Math.round(inBowl*dfk);
+      var need=Math.round((c.dryG-inBowl)*10)/10;         // 离计划还差多少
+      var bits=['干粮 碗里 '+inBowl+' g ≈ '+bowlK+' kcal'];
+      if(isT){
+        if(need>0) bits.push('还差 '+need+' g');
+        else bits.push('已经够，先别添');
+      }
       if(c.wetG>0) bits.push('罐头 '+dWet+(isT?(' / '+c.wetG+' g'):' g'));
       if(c.fdG+(c.ckG||0)>0){
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
