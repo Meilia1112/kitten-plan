@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04c</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04d</span></p>
     </div>
   </section>
 
@@ -952,20 +952,20 @@
   function paintTotals(at,c,e,isT,total){
     var tl=document.getElementById('totalLabel');
     if(tl) tl.textContent = isT ? '今天已吃' : '这天已吃';
-    var kcalShown = isT ? at.kcal : (Number(e.kcal)>0?Number(e.kcal):at.kcal);
+    // 一律用当天记录重算出来的值，避免历史天读到过期的 e.kcal
+    var kcalShown = at.kcal;
     var diff=c.actual-kcalShown;
     var tcol = kcalShown>c.actual ? 'var(--red)' : 'var(--green)';
-    var anyRec = isT ? (at.filled||at.hasEx) : (Number(e.kcal)>0||at.filled||at.hasEx);
+    var anyRec = (at.filled||at.hasEx);
     document.getElementById('totalText').innerHTML = anyRec
       ? ('<span style="color:'+tcol+'">'+kcalShown+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
       : ('<small>上限 '+c.actual+' kcal</small>');
     var pn=document.getElementById('planLine');
     if(pn){
       var bowlN=Number(e.bowl)||0;
-      var dDry=isT?at.dry:(Number(e.dry)||at.dry);
-      var dWet=isT?at.wet:(Number(e.wet)||at.wet);
-      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+(isT?c.dryG:(Number(e.dry)||c.dryG))+' g'];
-      if(c.wetG>0) bits.push('罐头 '+dWet+' / '+(isT?c.wetG:(Number(e.wet)||c.wetG))+' g');
+      var dDry=at.dry, dWet=at.wet;
+      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+(isT?(' / 计划 '+c.dryG+' g'):' g')];
+      if(c.wetG>0) bits.push('罐头 '+dWet+(isT?(' / '+c.wetG+' g'):' g'));
       if(c.fdG+(c.ckG||0)>0){
         var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
         bits.push('冻干 '+at.fdG+' / '+planFd+' g');
