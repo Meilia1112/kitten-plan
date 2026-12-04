@@ -313,7 +313,7 @@
       <h2><span><span id="dayHead">今天</span> · <span id="todayText"></span></span><em id="doneText"></em></h2>
       <div id="mealList"></div>
       <div class="total">
-        <span>今天已吃</span>
+        <span id="totalLabel">今天已吃</span>
         <b id="totalText">—</b>
       </div>
       <p class="note" id="planLine" style="margin-top:5px">—</p>
@@ -447,7 +447,7 @@
       <h2>数据</h2>
       <button class="btn" type="button" id="btnExport">导出记录（复制文本）</button>
       <button class="btn" type="button" id="btnReset">恢复默认设置</button>
-      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04</span></p>
+      <p class="note">数据只存在这台设备，不上传。换设备需要重新填。<br><span style="color:#a8a69c">版本 2026-12-04c</span></p>
     </div>
   </section>
 
@@ -949,6 +949,38 @@
     if(ch) saveS();
   }
 
+  function paintTotals(at,c,e,isT,total){
+    var tl=document.getElementById('totalLabel');
+    if(tl) tl.textContent = isT ? '今天已吃' : '这天已吃';
+    var kcalShown = isT ? at.kcal : (Number(e.kcal)>0?Number(e.kcal):at.kcal);
+    var diff=c.actual-kcalShown;
+    var tcol = kcalShown>c.actual ? 'var(--red)' : 'var(--green)';
+    var anyRec = isT ? (at.filled||at.hasEx) : (Number(e.kcal)>0||at.filled||at.hasEx);
+    document.getElementById('totalText').innerHTML = anyRec
+      ? ('<span style="color:'+tcol+'">'+kcalShown+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
+      : ('<small>上限 '+c.actual+' kcal</small>');
+    var pn=document.getElementById('planLine');
+    if(pn){
+      var bowlN=Number(e.bowl)||0;
+      var dDry=isT?at.dry:(Number(e.dry)||at.dry);
+      var dWet=isT?at.wet:(Number(e.wet)||at.wet);
+      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+(isT?c.dryG:(Number(e.dry)||c.dryG))+' g'];
+      if(c.wetG>0) bits.push('罐头 '+dWet+' / '+(isT?c.wetG:(Number(e.wet)||c.wetG))+' g');
+      if(c.fdG+(c.ckG||0)>0){
+        var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
+        bits.push('冻干 '+at.fdG+' / '+planFd+' g');
+      }
+      if(at.exG>0) bits.push('加餐 '+at.exG+' g');
+      var tail='';
+      if(at.filled||at.hasEx){
+        if(diff>0) tail='　·　还可吃 '+diff+' kcal';
+        else if(diff<0) tail='　·　<strong style="color:var(--red)">超 '+(-diff)+' kcal</strong>';
+        else tail='　·　正好到上限';
+      }
+      pn.innerHTML = bits.join(' · ')+tail;
+    }
+  }
+
   function renderFdRows(c){
     var box=document.getElementById('fdRows');
     if(!box) return;
@@ -1197,35 +1229,7 @@
     var total=meals.filter(function(m){return !m.skip;});
     var at=actualTotals(e,c,total);
     document.getElementById('doneText').textContent=at.filled+' / '+total.length+' 餐已记';
-
-    var kcalShown = isT ? at.kcal : (Number(e.kcal)>0?Number(e.kcal):at.kcal);
-    var diff=c.actual-kcalShown;
-    var tcol = kcalShown>c.actual ? 'var(--red)' : 'var(--green)';
-    var anyRec = isT ? (at.filled||at.hasEx) : (Number(e.kcal)>0||at.filled||at.hasEx);
-    document.getElementById('totalText').innerHTML = anyRec
-      ? ('<span style="color:'+tcol+'">'+kcalShown+'</span> <small>/ 上限 '+c.actual+' kcal</small>')
-      : ('<small>上限 '+c.actual+' kcal</small>');
-
-    var pn=document.getElementById('planLine');
-    if(pn){
-      var bowlN=Number(e.bowl)||0;
-      var dDry=isT?at.dry:(Number(e.dry)||at.dry);
-      var dWet=isT?at.wet:(Number(e.wet)||at.wet);
-      var bits=['干粮 添 '+dDry+(bowlN>0?(' ＋ 碗里 '+bowlN):'')+' / 计划 '+(isT?c.dryG:(Number(e.dry)||c.dryG))+' g'];
-      if(c.wetG>0) bits.push('罐头 '+dWet+' / '+(isT?c.wetG:(Number(e.wet)||c.wetG))+' g');
-      if(c.fdG+(c.ckG||0)>0){
-        var planFd=Math.round((c.fdG+(c.ckG||0))*10)/10;
-        bits.push('冻干 '+at.fdG+' / '+planFd+' g');
-      }
-      if(at.exG>0) bits.push('加餐 '+at.exG+' g');
-      var tail='';
-      if(at.filled||at.hasEx){
-        if(diff>0) tail='　·　还可吃 '+diff+' kcal';
-        else if(diff<0) tail='　·　<strong style="color:var(--red)">超 '+(-diff)+' kcal</strong>';
-        else tail='　·　正好到上限';
-      }
-      pn.innerHTML = bits.join(' · ')+tail;
-    }
+    paintTotals(at,c,e,isT,total);
 
     var pk=document.getElementById('pkgNote');
     var rmin=Number(c.df.rmin)||0, rmax=Number(c.df.rmax)||0;
@@ -1494,6 +1498,16 @@
           e.act[mid][key]=Math.round(v*100)/100;
         }
         saveH();
+        // 边填边更新合计，不用等失焦
+        try{
+          var c3=compute();
+          var mm3=split(c3,e,false).filter(function(x){return !x.skip;});
+          var at3=actualTotals(e,c3,mm3);
+          if(curDay()!==today()){ e.kcal=at3.kcal; e.dry=at3.dry; e.wet=at3.wet; saveH(); }
+          paintTotals(at3,c3,e,curDay()===today(),mm3);
+          var dn3=document.getElementById('doneText');
+          if(dn3) dn3.textContent=at3.filled+' / '+mm3.length+' 餐已记';
+        }catch(err){}
       };
       inp.onchange=function(){
         var e=entry(true);
@@ -1514,6 +1528,15 @@
         }
         if(Object.keys(e.act[mid]).length===0) delete e.act[mid];
         saveH();
+        // 补填历史天时，那天的合计和库存也要跟着更新
+        if(curDay()!==today()){
+          var c2=compute();
+          var mm=split(c2,e,false).filter(function(x){return !x.skip;});
+          var at2=actualTotals(e,c2,mm);
+          e.kcal=at2.kcal; e.dry=at2.dry; e.wet=at2.wet;
+          e.rec=JSON.parse(JSON.stringify(e.act||{}));
+          saveH();
+        }
         render();
       };
     });
@@ -1728,6 +1751,7 @@
 
   Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(b){
     b.onclick=function(){
+      try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
       Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.classList.remove('on');});
       b.classList.add('on');
       var t=b.getAttribute('data-tab');
